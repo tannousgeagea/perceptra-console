@@ -19,7 +19,9 @@ export function ModelFleetPanel({ model, canManage }: { model: ModelDetail; canM
   const [open, setOpen] = useState(false);
 
   const live = devices.filter((d) => d.status !== 'revoked');
-  const inStep = live.filter((d) => d.models.every((m) => m.in_sync)).length;
+  // Runs it = a version is asked of the device or installed (a failed first install leaves neither)
+  const running = live.filter((d) => d.models.some((m) => m.desired || m.reported));
+  const inStep = running.filter((d) => d.models.every((m) => m.in_sync)).length;
 
   return (
     <Card>
@@ -27,8 +29,8 @@ export function ModelFleetPanel({ model, canManage }: { model: ModelDetail; canM
         <div className="space-y-1.5">
           <CardTitle>Edge devices</CardTitle>
           <CardDescription>
-            {live.length
-              ? `${plural(live.length, 'device')} ${live.length === 1 ? 'runs' : 'run'} this model; ${inStep} on the version asked of ${live.length === 1 ? 'it' : 'them'}.`
+            {running.length
+              ? `${plural(running.length, 'device')} ${running.length === 1 ? 'runs' : 'run'} this model; ${inStep} on the version asked of ${running.length === 1 ? 'it' : 'them'}.`
               : 'Send a version to machines at your sites; each one checks it works and goes back if it doesn\'t.'}
           </CardDescription>
         </div>
