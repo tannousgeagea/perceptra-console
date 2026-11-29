@@ -18,7 +18,18 @@ export interface SystemInfo {
   docker_version?: string;
 }
 
-export interface Agent {
+/** The agent's release next to the hub's (the one its agents should run). */
+export interface AgentVersionInfo {
+  /** e.g. "v0.13.35"; null if the agent hasn't reported one */
+  version?: string | null;
+  /** This hub's release; null when the hub can't tell */
+  latest_version?: string | null;
+  update_available?: boolean;
+  /** The image to pull when an update is available */
+  update_image?: string | null;
+}
+
+export interface Agent extends AgentVersionInfo {
   agent_id: string;
   name: string;
   status: AgentStatus;
@@ -35,7 +46,7 @@ export interface Agent {
   created_at: string;
 }
 
-export interface AgentListItem {
+export interface AgentListItem extends AgentVersionInfo {
   agent_id: string;
   name: string;
   status: AgentStatus;

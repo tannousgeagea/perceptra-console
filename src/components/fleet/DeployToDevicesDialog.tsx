@@ -87,7 +87,10 @@ export function DeployToDevicesDialog({ model, open, onOpenChange, versionId: in
   const [maxFailures, setMaxFailures] = useState(0);
 
   const eligible = useMemo(() => devices.filter((d) => d.enrolled_at && d.status !== 'revoked'), [devices]);
-  const running = useMemo(() => eligible.filter((d) => d.models.some((m) => m.model_id === model.id)), [eligible, model.id]);
+  // The server's rule: a version is asked of the device or installed on it. A device whose
+  // first install failed keeps an empty row for the model, and doesn't count.
+  const running = useMemo(() => eligible.filter((d) => d.models.some((m) =>
+    m.model_id === model.id && (m.desired || m.reported))), [eligible, model.id]);
   const allLabels = useMemo(() => [...new Set(eligible.flatMap((d) => d.labels))].sort(), [eligible]);
 
   // Fresh choices each time it opens: start from the devices that already run the model, if any.

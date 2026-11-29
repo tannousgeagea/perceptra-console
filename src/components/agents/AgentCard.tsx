@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/ui/button';
 import { Badge } from '@/components/ui/ui/badge';
 import { 
   Server, Cpu, HardDrive, Clock, Activity, ChevronDown, ChevronUp,
-  RefreshCw, Trash2, Key, Terminal, CheckCircle2, XCircle, AlertCircle, Loader2
+  RefreshCw, Trash2, Key, Terminal, CheckCircle2, XCircle, AlertCircle, Loader2, ArrowUpCircle
 } from 'lucide-react';
 import { Agent, AgentJob } from '@/types/agent';
 import { formatDistanceToNow } from 'date-fns';
@@ -88,6 +88,12 @@ export function AgentCard({ agent, jobs, onDelete, onRegenerateKey, onRefresh }:
             <div>
               <CardTitle className="text-base">{agent.name}</CardTitle>
               <p className="text-xs text-muted-foreground font-mono">{agent.agent_id}</p>
+              <p className="text-xs text-muted-foreground">
+                {agent.version ? `Agent ${agent.version}` : 'Agent version not reported'}
+                {agent.update_available
+                  ? <span className="ml-1.5 font-medium text-amber-600 dark:text-amber-400">update available</span>
+                  : agent.version && agent.version === agent.latest_version && <span className="ml-1.5">(up to date)</span>}
+              </p>
             </div>
           </div>
           <Badge 
@@ -134,6 +140,30 @@ export function AgentCard({ agent, jobs, onDelete, onRegenerateKey, onRefresh }:
             )} />
             <p className="text-xs text-muted-foreground">
               Last heartbeat: {formatDistanceToNow(new Date(agent.last_heartbeat), { addSuffix: true })}
+            </p>
+          </div>
+        )}
+
+        {/* The hub hands out its own release; an older agent may miss training fixes */}
+        {agent.update_available && agent.update_image && (
+          <div className="space-y-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm">
+            <p className="flex items-start gap-2 font-medium">
+              <ArrowUpCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />
+              {agent.version
+                ? `This agent runs ${agent.version}; this server is on ${agent.latest_version}.`
+                : `This agent predates version reporting; this server is on ${agent.latest_version}.`}
+            </p>
+            <p className="text-muted-foreground">On the machine that runs it, pull the new image:</p>
+            <div className="flex items-center justify-between gap-2 rounded-md bg-muted px-2.5 py-1.5 font-mono text-xs">
+              <span className="min-w-0 truncate">docker pull {agent.update_image}</span>
+              <CopyableId value={`docker pull ${agent.update_image}`} label="Command" iconOnly />
+            </div>
+            <p className="text-muted-foreground">
+              Then recreate the container with that image and the same settings. With Docker Compose, set{' '}
+              <code className="font-mono text-xs">image:</code> to it and run{' '}
+              <code className="font-mono text-xs">docker compose up -d</code>. With{' '}
+              <code className="font-mono text-xs">docker run</code>, remove the old container and run your install
+              command with the new tag; Regenerate Key gives a new command if you don't have it.
             </p>
           </div>
         )}
