@@ -54,7 +54,8 @@ export function AgentCard({ agent, jobs, onDelete, onRegenerateKey, onRefresh }:
   };
 
   const formatUptime = (seconds?: number) => {
-    if (!seconds) return 'N/A';
+    if (seconds == null) return 'N/A';
+    if (seconds < 60) return 'under a minute';
     const hours = Math.floor(seconds / 3600);
     const days = Math.floor(hours / 24);
     if (days > 0) return `${days}d ${hours % 24}h`;
@@ -123,7 +124,8 @@ export function AgentCard({ agent, jobs, onDelete, onRegenerateKey, onRefresh }:
           </div>
           <div className="flex items-center gap-2">
             <Clock className="h-4 w-4 text-muted-foreground" />
-            <span>Up {formatUptime(agent.uptime_seconds)}</span>
+            {/* From the start time the agent reports (agents after v0.13.36); none while offline */}
+            <span>{agent.uptime_seconds != null ? `Up ${formatUptime(agent.uptime_seconds)}` : 'Uptime unknown'}</span>
           </div>
           <div className="flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4 text-muted-foreground" />

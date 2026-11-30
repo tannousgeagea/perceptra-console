@@ -76,6 +76,10 @@ export interface RegisterAgentResponse {
   secret_key: string;
   install_command: string;
   status: AgentStatus;
+  /** The server address in the install command */
+  api_url?: string;
+  /** "setting": the server's PUBLIC_URL. "browser"/"request": a guess, worth checking. */
+  api_url_source?: string;
 }
 
 export interface AgentJob {

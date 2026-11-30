@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/ui/select';
 import { Skeleton } from '@/components/ui/ui/skeleton';
 import { AddDeviceDialog } from '@/components/fleet/AddDeviceDialog';
+import { ServerSetupNotice } from '@/components/common/ServerSetupNotice';
 import { ConfirmAction } from '@/components/fleet/ConfirmAction';
 import { DeviceStatusMark, RolloutBar, RolloutStatusMark } from '@/components/fleet/FleetBits';
 import { SiteDialog } from '@/components/fleet/SiteDialog';
@@ -198,6 +199,9 @@ export default function Fleet() {
           </>
         )}
       />
+
+      {/* Admins add devices: tell them when the server's address or release is missing */}
+      {isAdmin && <ServerSetupNotice />}
 
       {isLoading ? (
         <FleetSkeleton />

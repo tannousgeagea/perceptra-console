@@ -323,6 +323,13 @@ export function AgentRegistrationModal({ open, onOpenChange, onSuccess }: AgentR
               <p className="text-xs text-muted-foreground">
                 Run this command on your server to install and start the agent.
               </p>
+              {result.api_url_source && result.api_url_source !== 'setting' && (
+                <p className="text-xs text-amber-700 dark:text-amber-400">
+                  It points the agent at <code className="font-mono">{result.api_url}</code>, the address you opened
+                  Malumetrix with. If that machine reaches the server another way, change{' '}
+                  <code className="font-mono">API_URL</code> in the command.
+                </p>
+              )}
             </div>
 
             <div className="flex justify-end pt-4">

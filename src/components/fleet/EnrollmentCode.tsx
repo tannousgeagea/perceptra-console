@@ -28,7 +28,7 @@ function Snippet({ text, label }: { text: string; label: string }) {
 
 export function EnrollmentCode({ enrollment, deviceName }: { enrollment: Enrollment; deviceName: string }) {
   const { copy, copied } = useCopyToClipboard();
-  const url = platformUrl();
+  const url = enrollment.platform_url || platformUrl();
   const pip = [
     'pip install ./edge-agent',
     `malumetrix-edge --url ${url} enroll --code ${enrollment.code}`,
