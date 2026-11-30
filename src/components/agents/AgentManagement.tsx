@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/ui/alert-dialog';
 import { formatDistanceToNow } from 'date-fns';
 import QueryState from '@/components/common/QueryState';
+import { ServerSetupNotice } from '@/components/common/ServerSetupNotice';
 
 import {
   Tooltip,
@@ -150,6 +151,9 @@ export function AgentManagement() {
           Register Agent
         </Button>
       </div>
+
+      {/* Missing public address / release: install commands may not work elsewhere */}
+      <ServerSetupNotice />
 
       {/* Stats */}
       <div className="grid gap-4 md:grid-cols-4">
