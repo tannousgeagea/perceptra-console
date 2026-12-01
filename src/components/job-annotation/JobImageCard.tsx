@@ -38,9 +38,11 @@ export function JobImageCard({ image, size, selected, selectionMode, onToggleSel
   const getStatusBadge = () => {
     const statusConfig = {
       unannotated: { label: 'Pending', variant: 'secondary' as const },
+      in_progress: { label: 'Annotated', variant: 'default' as const },
       rejected: { label: 'Needs fixes', variant: 'destructive' as const },
       annotated: { label: 'Annotated', variant: 'default' as const },
-      reviewed: { label: 'Reviewed', variant: 'default' as const },
+      reviewed: { label: 'To review', variant: 'default' as const },
+      approved: { label: 'Accepted', variant: 'default' as const },
       dataset: { label: 'Completed', variant: 'outline' as const },
     };
     

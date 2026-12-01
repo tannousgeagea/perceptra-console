@@ -21,7 +21,8 @@ import { JOB_TABS } from '@/components/job-annotation/jobTabs';
 import type { JobImageTab } from '@/types/image';
 import { Skeleton } from '@/components/ui/ui/skeleton';
 import { Alert, AlertDescription } from '@/components/ui/ui/alert';
-import { AlertCircle, Ban, CheckCircle2, RotateCcw, Trash2 } from 'lucide-react';
+import { AlertCircle, BadgeCheck, Ban, CheckCircle2, RotateCcw, Trash2 } from 'lucide-react';
+import { useBulkAcceptProjectImages } from '@/hooks/useProjectImageUpdate';
 import { PaginationControls } from '@/components/ui/ui/pagination-control';
 import { useToast } from '@/hooks/use-toast';
 
@@ -162,6 +163,18 @@ export default function JobAnnotation() {
     }
   }, [selection, runBulkReview, toast, refetch]);
 
+  const { mutateAsync: bulkAccept } = useBulkAcceptProjectImages(projectId);
+  const handleBulkAccept = useCallback(async () => {
+    const ids = Array.from(selection.selectedIds).map(Number);
+    try {
+      await bulkAccept({ image_ids: ids });
+      selection.clear();
+      refetch();
+    } catch {
+      // the mutation hook already toasts the error
+    }
+  }, [selection, bulkAccept, refetch]);
+
   const handleBulkDelete = useCallback(async () => {
     const ids = Array.from(selection.selectedIds);
     try {
@@ -238,11 +251,19 @@ export default function JobAnnotation() {
           actions={[
             {
               id: 'review',
-              label: 'Review',
+              label: 'Approve',
               icon: <CheckCircle2 className="w-4 h-4" />,
               variant: 'secondary',
               disabledReason: lacks('annotate', 'Approving needs the annotator role or above in this project'),
               onClick: handleBulkReview,
+            },
+            {
+              id: 'accept',
+              label: 'Accept',
+              icon: <BadgeCheck className="w-4 h-4" />,
+              variant: 'secondary',
+              disabledReason: lacks('review', 'Accepting needs the reviewer role or above in this project'),
+              onClick: handleBulkAccept,
             },
             {
               id: 'mark-null',
@@ -360,7 +381,7 @@ export default function JobAnnotation() {
         <DatasetBuilder
           projectId={projectId}
           open={datasetBuilderOpen}
-          images={data?.images.filter(img => img.status === 'reviewed') || []}
+          images={data?.images.filter(img => img.status === 'reviewed' || img.status === 'approved') || []}
           project_image_ids={data?.project_image_ids}
           total_images={totat_records}
           onOpenChange={setDatasetBuilderOpen}

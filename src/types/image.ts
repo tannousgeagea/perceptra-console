@@ -133,16 +133,20 @@ export interface JobInfo {
   created_at: string;
 }
 
-export type JobImageTab = 'unannotated' | 'rejected' | 'annotated' | 'reviewed' | 'dataset';
+export type JobImageTab = 'unannotated' | 'rejected' | 'annotated' | 'reviewed' | 'approved' | 'dataset';
 
 export interface JobImageCounts {
   unannotated: number;
   /** Sent back by a reviewer, waiting for the annotator's fixes. */
   rejected: number;
+  /** Has boxes (drawn, or from a model) but the annotator has not approved it yet. */
   annotated: number;
-  /** All jobs only: when the longest-waiting annotated image last changed. */
+  /** All jobs only: when the longest-waiting image to review last changed. */
   oldest_annotated_at?: string | null;
+  /** Approved by the annotator, waiting for a reviewer. */
   reviewed: number;
+  /** Accepted by a reviewer. */
+  approved: number;
   /** Completed: moved to a dataset. */
   dataset: number;
   marked_null: number;

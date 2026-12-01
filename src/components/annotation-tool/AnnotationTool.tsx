@@ -86,11 +86,11 @@ const AnnotationTool = () => {
   const { data: jobCounts } = useJobImageCounts(projectId!, jobId);
 
   // Images leave these lists as they are worked on (annotate → leaves
-  // "unannotated", approve → leaves "annotated", resubmit → leaves "rejected"),
-  // so "page 2" on the server is not what follows page 1 here. Past the end of
-  // the loaded list, these work like a queue: refetch from the top and skip
-  // what was already seen.
-  const isQueue = status === 'unannotated' || status === 'annotated' || status === 'rejected';
+  // "unannotated", approve → leaves "annotated", resubmit → leaves "rejected",
+  // accept → leaves "reviewed"), so "page 2" on the server is not what follows
+  // page 1 here. Past the end of the loaded list, these work like a queue:
+  // refetch from the top and skip what was already seen.
+  const isQueue = status === 'unannotated' || status === 'annotated' || status === 'rejected' || status === 'reviewed';
   const seenRef = useRef(new Set<string>());
 
   const imageIds = useMemo(

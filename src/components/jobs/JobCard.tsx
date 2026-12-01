@@ -14,6 +14,8 @@ import {
   SelectValue,
 } from "@/components/ui/ui/select";
 import { formatDistanceToNow } from "date-fns";
+import { Checkbox } from "@/components/ui/ui/checkbox";
+import { cn } from "@/lib/utils";
 import { useParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useProjectPermissions } from "@/hooks/usePermissions";
@@ -32,11 +34,14 @@ interface JobCardProps {
   onStatusChange?: (job: Job, newStatus: JobStatus) => void;
   onEditJob?: (job: Job) => void;
   onDeleteJob?: (job: Job) => void;
+  /** Selection for merging (admins only). */
+  selected?: boolean;
+  onToggleSelect?: (job: Job) => void;
 }
 
 const MANAGE_HINT = 'Needs the admin role in this project';
 
-const JobCard = ({ job, onAssignJob, onViewJob, onSplitJob, onStatusChange, onEditJob, onDeleteJob }: JobCardProps) => {
+const JobCard = ({ job, onAssignJob, onViewJob, onSplitJob, onStatusChange, onEditJob, onDeleteJob, selected, onToggleSelect }: JobCardProps) => {
   // What the person may do comes from the server's project permissions: admins
   // manage jobs; reviewers, or the job's own assignee, may move its status.
   const { projectId } = useParams<{ projectId: string }>();
@@ -81,9 +86,20 @@ const getStatusBadge = (status: JobStatus) => {
 
 
   return (
-    <Card className="flex flex-col h-full animate-fade-in bg-white dark:bg-card hover:shadow-md transition-shadow duration-200">
+    <Card className={cn(
+      "flex flex-col h-full animate-fade-in bg-white dark:bg-card hover:shadow-md transition-shadow duration-200",
+      selected && "ring-2 ring-primary",
+    )}>
       <CardContent className="flex-1 p-4">
         <div className="flex justify-between items-start gap-3">
+          {onToggleSelect && canManage && (
+            <Checkbox
+              checked={!!selected}
+              onCheckedChange={() => onToggleSelect(job)}
+              aria-label={`Select ${job.name} to merge`}
+              className="mt-0.5"
+            />
+          )}
           <div className="min-w-0 flex-1">
             <h3 className="font-medium text-sm truncate">{job.name}</h3>
             <CopyableId value={job.id} label="Job ID" prefix="ID:" className="text-slate-500" />

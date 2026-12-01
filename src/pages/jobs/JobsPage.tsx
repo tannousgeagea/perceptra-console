@@ -4,7 +4,7 @@ import { useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRealtimeEvent } from "@/contexts/RealtimeContext";
 import { useNavigate } from "react-router-dom";
-import { Search } from "lucide-react";
+import { Merge, Search, X } from "lucide-react";
 import { Input } from "@/components/ui/ui/input";
 import JobsSection from "@/components/jobs/JobSection";
 import AssignUserModal from "@/components/jobs/AssignUserModel";
@@ -12,8 +12,10 @@ import { Job, JobStatus } from "@/types/jobs";
 import { useProjectJobs } from "@/hooks/useProjectJobs";
 import { useProjectMembers } from "@/hooks/useProjectMembers";
 import { useCurrentOrganization } from '@/hooks/useAuthHelpers';
-import { useAssignJob, useUnassignJob, useUpdateJob, useSplitJob, useDeleteJob } from '@/hooks/useJobs';
+import { useAssignJob, useUnassignJob, useUpdateJob, useSplitJob, useDeleteJob, useMergeJobs } from '@/hooks/useJobs';
 import SplitJobModal from "@/components/jobs/SplitJobModal";
+import MergeJobsModal from "@/components/jobs/MergeJobsModal";
+import { Button } from "@/components/ui/ui/button";
 import EditJobModal from "@/components/jobs/EditJobodal";
 import DeleteJobModal from "@/components/jobs/DeleteJobModal";
 // import { useDeleteJob } from "@/hooks/useDeleteJob";
@@ -41,6 +43,23 @@ const JobPage = () => {
   const { mutate: updateJob, isPending } = useUpdateJob(projectId!);
   const { mutate: splitJob, isPending: splitPending } = useSplitJob(projectId!);
   const { mutate: deleteJob, isPending: deletePending } = useDeleteJob(projectId!);
+
+  // Jobs selected for merging (the checkboxes show for admins only).
+  const [mergeIds, setMergeIds] = useState<Set<string>>(new Set());
+  const [isMergeModalOpen, setIsMergeModalOpen] = useState(false);
+  const { mutate: mergeJobs, isPending: mergePending } = useMergeJobs(projectId!, {
+    onSuccess: () => {
+      setIsMergeModalOpen(false);
+      setMergeIds(new Set());
+    },
+  });
+  const toggleMerge = (job: Job) =>
+    setMergeIds((current) => {
+      const next = new Set(current);
+      if (next.has(job.id)) next.delete(job.id);
+      else next.add(job.id);
+      return next;
+    });
 
   // Live: the server moved a job (ready for review, completed, sent back to work).
   const queryClient = useQueryClient();
@@ -180,6 +199,17 @@ const JobPage = () => {
     deleteJob({ jobId: job.id, hardDelete: false });
   };
 
+  // Still-listed jobs only: a selected job may have moved or gone meanwhile.
+  const mergeJobsSelected = data.jobs.filter((job) => mergeIds.has(job.id));
+  const handleMergeJobs = (targetJobId: string, name?: string) => {
+    mergeJobs({
+      job_ids: mergeJobsSelected.map((job) => Number(job.id)),
+      target_job_id: Number(targetJobId),
+      ...(name ? { name } : {}),
+    });
+  };
+  const sectionSelection = { selectedIds: mergeIds, onToggleSelect: toggleMerge };
+
   return (
     <div className="space-y-6 p-6 w-full">
       <JobsHeader 
@@ -208,6 +238,7 @@ const JobPage = () => {
               description={`${jobsByStatus.unassigned.length} jobs waiting for assignment`}
               jobs={jobsByStatus.unassigned}
               status={JobStatus.UNASSIGNED}
+              {...sectionSelection}
               onAssignJob={handleOpenAssignModal}
               onViewJob={handleViewJob}
               onStatusChange={handleStatusChange}
@@ -221,6 +252,7 @@ const JobPage = () => {
               description={`${jobsByStatus.assigned.length} jobs in progress`}
               jobs={jobsByStatus.assigned}
               status={JobStatus.ASSIGNED}
+              {...sectionSelection}
               onAssignJob={handleOpenAssignModal}
               onViewJob={handleViewJob}
               onStatusChange={handleStatusChange}
@@ -234,6 +266,7 @@ const JobPage = () => {
               description={`${jobsByStatus.inReview.length} jobs waiting for review`}
               jobs={jobsByStatus.inReview}
               status={JobStatus.IN_REVIEW}
+              {...sectionSelection}
               onAssignJob={handleOpenAssignModal}
               onViewJob={handleViewJob}
               onStatusChange={handleStatusChange}
@@ -246,6 +279,7 @@ const JobPage = () => {
               description={`${jobsByStatus.completed.length} jobs completed`}
               jobs={jobsByStatus.completed}
               status={JobStatus.COMPLETED}
+              {...sectionSelection}
               onAssignJob={handleOpenAssignModal}
               onViewJob={handleViewJob}
               onStatusChange={handleStatusChange}
@@ -255,6 +289,30 @@ const JobPage = () => {
           </div>
         </div>
       </main>
+
+      {mergeJobsSelected.length > 0 && (
+        <div className="sticky bottom-4 z-20 mx-auto flex w-fit max-w-full flex-wrap items-center gap-3 rounded-full border border-border bg-background/95 px-4 py-2 shadow-lg backdrop-blur">
+          <span className="text-sm">
+            {mergeJobsSelected.length} job{mergeJobsSelected.length === 1 ? '' : 's'} selected
+            {mergeJobsSelected.length === 1 && <span className="text-muted-foreground"> · select one more to merge</span>}
+          </span>
+          <Button size="sm" disabled={mergeJobsSelected.length < 2} onClick={() => setIsMergeModalOpen(true)}>
+            <Merge className="mr-1.5 h-4 w-4" />
+            Merge
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setMergeIds(new Set())} aria-label="Clear selection">
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+      )}
+
+      <MergeJobsModal
+        isOpen={isMergeModalOpen && mergeJobsSelected.length >= 2}
+        onClose={() => setIsMergeModalOpen(false)}
+        jobs={mergeJobsSelected}
+        isLoading={mergePending}
+        onMerge={handleMergeJobs}
+      />
 
       {/* Assign User Modal */}
       {selectedJob && (
