@@ -39,7 +39,7 @@ const rejectionOf = (image: ProjectImageOut): Rejection | null => {
 
 /**
  * Reviewer action: send the image back to its annotator with a reason
- * (Shift+Enter). Offered on annotated and reviewed images to reviewers and up.
+ * (Shift+Enter). Offered on annotated, to-review and accepted images to reviewers and up.
  */
 export const SendBackButton = ({
   currentImage,
@@ -58,7 +58,7 @@ export const SendBackButton = ({
   const [reason, setReason] = useState('');
   const textRef = useRef<HTMLTextAreaElement>(null);
 
-  const eligible = canReview && (currentImage.status === 'annotated' || currentImage.status === 'reviewed');
+  const eligible = canReview && ['annotated', 'reviewed', 'approved'].includes(currentImage.status ?? '');
 
   useEffect(() => {
     if (!eligible) return;

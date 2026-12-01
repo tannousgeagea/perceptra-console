@@ -15,10 +15,12 @@ interface JobsSectionProps {
   onStatusChange?: (job: Job, newStatus: JobStatus) => void;
   onEditJob?: (job: Job) => void;
   onDeleteJob?: (job: Job) => void;
-  
+  /** Jobs selected for merging, and how to toggle one. */
+  selectedIds?: Set<string>;
+  onToggleSelect?: (job: Job) => void;
 }
 
-const JobsSection = ({ title, description, jobs, status, onAssignJob, onViewJob, onSplitJob, onStatusChange, onEditJob, onDeleteJob }: JobsSectionProps) => {
+const JobsSection = ({ title, description, jobs, status, onAssignJob, onViewJob, onSplitJob, onStatusChange, onEditJob, onDeleteJob, selectedIds, onToggleSelect }: JobsSectionProps) => {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   // Handle horizontal scrolling
@@ -98,6 +100,8 @@ const JobsSection = ({ title, description, jobs, status, onAssignJob, onViewJob,
                   onStatusChange={onStatusChange}
                   onEditJob={onEditJob}
                   onDeleteJob={onDeleteJob}
+                  selected={selectedIds?.has(job.id)}
+                  onToggleSelect={onToggleSelect}
                 />
               </div>
             ))}

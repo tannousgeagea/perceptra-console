@@ -460,3 +460,47 @@ export const useDeleteJob = (
     },
   });
 };
+// ============================================
+// Merge Jobs (the counterpart of split)
+// ============================================
+
+export interface MergeJobsPayload {
+  job_ids: number[];
+  /** The job the images move into; default: the oldest selected. */
+  target_job_id?: number;
+  name?: string;
+}
+
+export interface MergeJobsResponse {
+  message: string;
+  job: { id: string; name: string; image_count: number };
+  merged_job_ids: string[];
+  images_moved: number;
+}
+
+/** Move the images of several jobs into one of them; the others are removed. */
+export const useMergeJobs = (projectId: string, options?: { onSuccess?: (data: MergeJobsResponse) => void }) => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (payload: MergeJobsPayload): Promise<MergeJobsResponse> => {
+      const response = await apiFetch(`/api/v1/projects/${projectId}/jobs/merge`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({ detail: 'Failed to merge jobs' }));
+        throw new Error(typeof error.detail === 'string' ? error.detail : 'Failed to merge jobs');
+      }
+      return response.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['jobs', projectId] });
+      queryClient.invalidateQueries({ queryKey: ['userAssignedJobs'] });
+      toast.success(data.message);
+      options?.onSuccess?.(data);
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+};

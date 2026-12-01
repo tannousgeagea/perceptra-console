@@ -281,6 +281,66 @@ export const useResubmitProjectImage = (projectId: string) => {
   });
 };
 
+/**
+ * A reviewer accepts an image its annotator approved ('reviewed' → 'approved').
+ * The job completes once every image is accepted.
+ */
+export const useAcceptProjectImage = (projectId: string) => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (projectImageId: number): Promise<{ message: string; status: string }> => {
+      const response = await apiFetch(
+        `/api/v1/projects/${projectId}/images/${projectImageId}/accept`,
+        { method: 'POST' }
+      );
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({ detail: 'Failed to accept image' }));
+        throw new Error(error.detail);
+      }
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['projectImages', projectId] });
+      invalidateJobImages(queryClient);
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+};
+
+export interface BulkAcceptResponse {
+  message: string;
+  accepted: number;
+  skipped: number;
+  failed: number;
+}
+
+/** Accept the given images, or every annotator-approved image of a job. */
+export const useBulkAcceptProjectImages = (projectId: string) => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (body: { image_ids?: number[]; job_id?: number }): Promise<BulkAcceptResponse> => {
+      const response = await apiFetch(`/api/v1/projects/${projectId}/images/bulk-accept`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({ detail: 'Failed to accept images' }));
+        throw new Error(error.detail);
+      }
+      return response.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['projectImages', projectId] });
+      invalidateJobImages(queryClient);
+      toast.success(data.skipped ? `${data.message} (${data.skipped} not yet approved by the annotator)` : data.message);
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+};
+
 export const useMarkImageAsNull = (projectId: string, options?: {
   onSuccess?: (data: MarkNullResponse) => void;
   showToast?: boolean;

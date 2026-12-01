@@ -42,7 +42,7 @@ export interface ProjectImage {
     backend: string;
   };
   download_url: string;
-  status: 'annotated' | 'unannotated' | 'reviewed' | 'dataset';
+  status: 'unannotated' | 'in_progress' | 'annotated' | 'rejected' | 'reviewed' | 'approved' | 'dataset';
   annotated: boolean;
   reviewed: boolean;
   marked_as_null: boolean;
