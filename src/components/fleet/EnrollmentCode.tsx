@@ -1,5 +1,6 @@
 // The one-time code and the commands that use it. Shown once: right after a
 // device is added, or after asking for a new code.
+import { useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 import { Button } from '@/components/ui/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/ui/tabs';
@@ -28,6 +29,7 @@ function Snippet({ text, label }: { text: string; label: string }) {
 
 export function EnrollmentCode({ enrollment, deviceName }: { enrollment: Enrollment; deviceName: string }) {
   const { copy, copied } = useCopyToClipboard();
+  const [gpu, setGpu] = useState(false);
   const url = enrollment.platform_url || platformUrl();
   const pip = [
     'pip install ./edge-agent',
@@ -40,6 +42,38 @@ export function EnrollmentCode({ enrollment, deviceName }: { enrollment: Enrollm
     `  -e MALUMETRIX_URL=${url} \\`,
     `  -e MALUMETRIX_ENROLL_CODE=${enrollment.code} \\`,
     `  ${enrollment.agent_image ?? 'malumetrix-edge-agent'}`,
+  ].join('\n');
+  // The agent plus Malumetrix's inference service, one file (edge-inference/docker-compose.yml)
+  const inferenceImage = gpu ? enrollment.inference_gpu_image : enrollment.inference_image;
+  const compose = [
+    'services:',
+    '  edge-agent:',
+    `    image: ${enrollment.agent_image ?? 'malumetrix-edge-agent'}`,
+    '    restart: unless-stopped',
+    '    volumes: [malumetrix-data:/var/lib/malumetrix]',
+    '    environment:',
+    `      MALUMETRIX_URL: ${url}`,
+    `      MALUMETRIX_ENROLL_CODE: ${enrollment.code}`,
+    '      MALUMETRIX_ACCEPTS: onnx',
+    '      MALUMETRIX_NOTIFY_URL: http://inference:8080/v1/reload',
+    '      MALUMETRIX_HEALTH_TIMEOUT: "120"',
+    '      MALUMETRIX_LOCAL_API: 0.0.0.0:7070',
+    '  inference:',
+    `    image: ${inferenceImage ?? 'malumetrix-edge-inference'}`,
+    '    restart: unless-stopped',
+    ...(gpu ? [
+      '    deploy:',
+      '      resources:',
+      '        reservations:',
+      '          devices: [{driver: nvidia, count: all, capabilities: [gpu]}]',
+    ] : []),
+    '    depends_on: [edge-agent]',
+    '    volumes: [malumetrix-data:/var/lib/malumetrix:ro]',
+    '    environment:',
+    '      MALUMETRIX_AGENT_URL: http://edge-agent:7070',
+    '    ports: ["8080:8080"]',
+    'volumes:',
+    '  malumetrix-data:',
   ].join('\n');
   const sdk = [
     'from malumetrix_edge import EdgeClient',
@@ -67,12 +101,30 @@ export function EnrollmentCode({ enrollment, deviceName }: { enrollment: Enrollm
 
       <div className="space-y-2">
         <h3 className="text-sm font-medium">Start the agent on the device</h3>
-        <Tabs defaultValue="docker">
+        <Tabs defaultValue="compose">
           <TabsList>
-            <TabsTrigger value="docker">Docker</TabsTrigger>
+            <TabsTrigger value="compose">Agent + inference</TabsTrigger>
+            <TabsTrigger value="docker">Agent only</TabsTrigger>
             <TabsTrigger value="pip">Python</TabsTrigger>
             <TabsTrigger value="sdk">Inside your app</TabsTrigger>
           </TabsList>
+          <TabsContent value="compose" className="space-y-2">
+            <div className="flex items-center gap-1" role="group" aria-label="Where the model runs">
+              <Button type="button" size="sm" variant={gpu ? 'ghost' : 'secondary'} aria-pressed={!gpu} onClick={() => setGpu(false)}>
+                CPU
+              </Button>
+              <Button type="button" size="sm" variant={gpu ? 'secondary' : 'ghost'} aria-pressed={gpu} onClick={() => setGpu(true)}>
+                NVIDIA GPU
+              </Button>
+            </div>
+            <Snippet text={compose} label="Compose file" />
+            <p className="text-xs text-muted-foreground">
+              Save it as <code>docker-compose.yml</code> on the device and run <code>docker compose up -d</code>.
+              Deployed object detection models are then served at <code>http://&lt;device&gt;:8080/v1/infer</code>; send an
+              image, get the detections. A version that fails to load is rolled back automatically.
+              {gpu && ' The GPU image needs the NVIDIA Container Toolkit on the device.'}
+            </p>
+          </TabsContent>
           <TabsContent value="docker" className="space-y-2">
             <Snippet text={docker} label="Docker command" />
             <p className="text-xs text-muted-foreground">

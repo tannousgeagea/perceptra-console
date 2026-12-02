@@ -104,6 +104,9 @@ export interface Enrollment {
   expires_at: string;
   /** The published edge-agent image for this hub's release (older hubs don't send it). */
   agent_image?: string;
+  /** The edge inference service of the same release, CPU and NVIDIA GPU (older hubs don't send them) */
+  inference_image?: string;
+  inference_gpu_image?: string;
   /** The address devices use (the server's PUBLIC_URL); absent: the console shows its own address */
   platform_url?: string | null;
 }
