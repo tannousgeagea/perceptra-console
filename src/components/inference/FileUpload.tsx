@@ -31,9 +31,16 @@ export const FileUpload: React.FC<FileUploadProps> = ({
   // Running models: the org "operate" permission (operator and up).
   const { hasOperatePermission, permissionsLoading } = useCurrentOrganization();
   const cannotRun = !permissionsLoading && !hasOperatePermission;
-  const { runInference: runInferenceTest, isProcessing: isProcessing, progress: progress, results: results } = useInference({
+  const { runInference: runInferenceTest, isProcessing: isProcessing, progress: progress, results: results, error } = useInference({
     confidenceThreshold: 0.25,
   });
+
+  // Why a run failed (no production version, not deployed, service down…); it was silent before
+  React.useEffect(() => {
+    if (error) {
+      toast({ title: "Inference didn't run", description: error, variant: "destructive" });
+    }
+  }, [error]);
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(true);

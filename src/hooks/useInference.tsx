@@ -2,6 +2,38 @@ import { useState } from "react";
 import { apiFetch } from "@/services/apiClient";
 import { InferenceResult, InferenceState, Prediction, UseInferenceOptions } from "@/types/inference";
 
+/** One detection from POST /api/v1/infer: the box is normalised to 0–1. */
+interface ServicePrediction {
+  class_label: string;
+  confidence: number;
+  bbox: { x_min: number; y_min: number; x_max: number; y_max: number };
+}
+
+/** The service's detections in the viewer's shape: box in percent of the image (x, y = top left). */
+const toPredictions = (data: { predictions?: ServicePrediction[] }): Prediction[] =>
+  (data.predictions ?? []).map((p, i) => ({
+    id: `pred_${i}`,
+    class: p.class_label,
+    confidence: p.confidence,
+    bbox: {
+      x: p.bbox.x_min * 100,
+      y: p.bbox.y_min * 100,
+      width: (p.bbox.x_max - p.bbox.x_min) * 100,
+      height: (p.bbox.y_max - p.bbox.y_min) * 100,
+    },
+  }));
+
+/** The server's explanation ("deploy it first", …), else the HTTP status. */
+const failure = async (res: Response): Promise<string> => {
+  try {
+    const body = await res.json();
+    if (typeof body?.detail === 'string') return body.detail;
+  } catch {
+    /* not JSON */
+  }
+  return `Inference failed (${res.status})`;
+};
+
 export const useInference = ({ confidenceThreshold, maxDetections = 100 }: UseInferenceOptions) => {
   const [isProcessing, setIsProcessing] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -22,9 +54,10 @@ export const useInference = ({ confidenceThreshold, maxDetections = 100 }: UseIn
       return;
     }
 
-    const primaryVersionId = selectedModel.version_id ?? selectedModel.id;
+    // The version to run (the model's production version). The model's own id isn't a version.
+    const primaryVersionId = selectedModel.version_id;
     if (!primaryVersionId) {
-      setError("Selected model has no deployed version.");
+      setError("This model has no production version yet. Promote a trained version to production first.");
       return;
     }
 
@@ -52,33 +85,17 @@ export const useInference = ({ confidenceThreshold, maxDetections = 100 }: UseIn
       );
 
       if (!primaryResponse.ok) {
-        throw new Error(`Inference failed: ${primaryResponse.statusText}`);
+        throw new Error(await failure(primaryResponse));
       }
 
       const primaryData = await primaryResponse.json();
-      const primaryProcessingTime = parseFloat(
-        primaryResponse.headers.get("x-response-time") ?? "0"
-      );
-
-      const primaryPredictions: Prediction[] = (primaryData.predictions ?? []).map(
-        (p: any, i: number) => ({
-          id: p.id ?? `pred_${i}`,
-          class: p.class_label,
-          confidence: p.confidence,
-          bbox: {
-            x: (p.x / primaryData.width) * 100,
-            y: (p.y / primaryData.height) * 100,
-            width: (p.width / primaryData.width) * 100,
-            height: (p.height / primaryData.height) * 100,
-          },
-        })
-      );
+      const primaryPredictions = toPredictions(primaryData);
 
       const primaryResults: InferenceResult = {
         model: selectedModel.name,
         detections: primaryPredictions.length,
         confidence: primaryPredictions[0]?.confidence ?? 0,
-        processingTime: primaryProcessingTime,
+        processingTime: primaryData.inference_time_ms ?? 0,
         predictions: primaryPredictions,
       };
 
@@ -95,27 +112,13 @@ export const useInference = ({ confidenceThreshold, maxDetections = 100 }: UseIn
 
         if (comparisonResponse.ok) {
           const comparisonData = await comparisonResponse.json();
-          const comparisonPredictions: Prediction[] = (
-            comparisonData.predictions ?? []
-          ).map((p: any, i: number) => ({
-            id: p.id ?? `pred_${i}`,
-            class: p.class_label,
-            confidence: p.confidence,
-            bbox: {
-              x: (p.x / comparisonData.width) * 100,
-              y: (p.y / comparisonData.height) * 100,
-              width: (p.width / comparisonData.width) * 100,
-              height: (p.height / comparisonData.height) * 100,
-            },
-          }));
+          const comparisonPredictions = toPredictions(comparisonData);
 
           comparisonResults = {
             model: comparisonModel.name,
             detections: comparisonPredictions.length,
             confidence: comparisonPredictions[0]?.confidence ?? 0,
-            processingTime: parseFloat(
-              comparisonResponse.headers.get("x-response-time") ?? "0"
-            ),
+            processingTime: comparisonData.inference_time_ms ?? 0,
             predictions: comparisonPredictions,
           };
         }
