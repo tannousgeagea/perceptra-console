@@ -46,7 +46,10 @@ const ModelDeploymentView: React.FC<{ model: ModelDetail }> = ({ model }) => {
     .sort((a, b) => b.version_number - a.version_number)
     .slice(0, 5);
 
-  const inferenceEndpoint = `${import.meta.env.VITE_API_URL ?? ""}/api/v1/infer/${model.id}`;
+  // The endpoint runs one version: the production one (the model's own id isn't accepted)
+  const inferenceEndpoint = productionVersion
+    ? `${import.meta.env.VITE_API_URL ?? ""}/api/v1/infer/${productionVersion.id}`
+    : null;
 
   return (
     <div className="space-y-6">
@@ -108,19 +111,26 @@ const ModelDeploymentView: React.FC<{ model: ModelDetail }> = ({ model }) => {
 
           <div className="mt-6 border rounded-md p-4">
             <h3 className="font-medium mb-2 text-sm">Inference Endpoint</h3>
-            <div className="bg-muted p-2 rounded flex justify-between items-center">
-              <code className="text-xs truncate">{inferenceEndpoint}</code>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  navigator.clipboard.writeText(inferenceEndpoint);
-                  toast.success("Endpoint copied");
-                }}
-              >
-                <Copy className="h-3.5 w-3.5" />
-              </Button>
-            </div>
+            {inferenceEndpoint ? (
+              <div className="bg-muted p-2 rounded flex justify-between items-center">
+                <code className="text-xs truncate">{inferenceEndpoint}</code>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label="Copy endpoint"
+                  onClick={() => {
+                    navigator.clipboard.writeText(inferenceEndpoint);
+                    toast.success("Endpoint copied");
+                  }}
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Deploy a version to production to get its endpoint.
+              </p>
+            )}
             <p className="mt-2 text-xs text-muted-foreground">
               POST an image as <code>file</code> (multipart) with an API key of this organization in the{" "}
               <code>X-API-Key</code> header. Create keys under Settings → API Keys.
