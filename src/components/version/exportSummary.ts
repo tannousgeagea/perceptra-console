@@ -31,7 +31,7 @@ export function notExportedSummary(v: DatasetVersion): { total: number; reasons:
   if (total === 0) return null;
   const reasons: string[] = [];
   if (predictionsOnly > 0) {
-    reasons.push(`${plural(predictionsOnly, "image")} only ${predictionsOnly === 1 ? "has" : "have"} model predictions. Turn on Include predictions when exporting to include them.`);
+    reasons.push(`${plural(predictionsOnly, "image")} only ${predictionsOnly === 1 ? "has" : "have"} model predictions nobody reviewed yet. Approve them in review, or turn on Include predictions when exporting.`);
   }
   if (noLabels > 0) {
     reasons.push(`${plural(noLabels, "image")} ${noLabels === 1 ? "has" : "have"} no labels.`);
