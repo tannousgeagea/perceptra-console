@@ -1,6 +1,6 @@
 // /projects/:projectId: the project's pipeline as one connected line of
 // stations (data -> annotate -> review -> dataset -> train -> evaluate ->
-// deploy -> monitor), each with its key number and the action that moves work
+// deploy -> field -> monitor), each with its key number and the action that moves work
 // on, followed by what needs someone's attention.
 import { useMemo } from 'react';
 import { useParams } from 'react-router-dom';
@@ -105,10 +105,13 @@ function Attention({ items, can }: { items: AttentionItem[]; can: Can }) {
   );
 }
 
+// Nine stations: 3 rows of 3 on laptops, one line on very wide screens.
+const RAIL = 'grid grid-cols-1 gap-x-2 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-9';
+
 function RailSkeleton() {
   return (
-    <ol className="grid grid-cols-1 gap-x-2 gap-y-8 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-8" aria-busy="true">
-      {Array.from({ length: 8 }).map((_, i) => (
+    <ol className={RAIL} aria-busy="true">
+      {Array.from({ length: 9 }).map((_, i) => (
         <li key={i} className="space-y-3">
           <Skeleton className="h-5 w-full" />
           <Skeleton className="h-4 w-20" />
@@ -180,7 +183,7 @@ export default function ProjectOverview() {
             <Button size="sm" variant="outline" onClick={() => refetch()}>Try again</Button>
           </div>
         ) : (
-          <ol className="grid grid-cols-1 gap-x-2 gap-y-8 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-8">
+          <ol className={RAIL}>
             {stages.map((stage, i) => (
               <Station
                 key={stage.key}

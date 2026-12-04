@@ -49,8 +49,15 @@ export interface ModelEvaluation {
   challenger_metrics: Record<string, number>;
   champion_metrics: Record<string, number>;
   improvement_delta: number | null;
+  /** Both versions on the field test set; empty until it has enough reviewed frames. */
+  challenger_field_metrics: Record<string, number>;
+  champion_field_metrics: Record<string, number>;
+  field_delta: number | null;
   recommendation: 'promote' | 'keep_champion' | 'inconclusive' | null;
+  decision_reason: string;
+  error_message: string | null;
   auto_promoted: boolean;
+  challenger_in_production: boolean;
   created_at: string;
   completed_at: string | null;
 }
@@ -65,9 +72,11 @@ export interface RetrainingPolicy {
   policy_id: string;
   model_id: string;
   is_active: boolean;
-  /** "alert": an unacknowledged critical monitoring alert on the model since the last run. */
-  trigger_type: 'annotation_count' | 'correction_rate' | 'time_elapsed' | 'combined' | 'alert';
+  /** "alert": an unacknowledged critical monitoring alert on the model since the last run.
+   *  "field_frames": every N reviewed field frames the model hasn't trained on. */
+  trigger_type: 'annotation_count' | 'correction_rate' | 'time_elapsed' | 'combined' | 'alert' | 'field_frames';
   min_new_annotations: number;
+  min_new_field_frames: number;
   min_correction_rate: number | null;
   max_days_since_training: number | null;
   lookback_days: number;
@@ -82,6 +91,7 @@ export interface RetrainingPolicy {
 export interface RetrainingPolicyCreate {
   trigger_type?: string;
   min_new_annotations?: number;
+  min_new_field_frames?: number;
   min_correction_rate?: number | null;
   max_days_since_training?: number | null;
   lookback_days?: number;

@@ -57,6 +57,13 @@ function compareTo(o: ProjectOverview, base: string): string | null {
     : `${model}/versions/${encodeURIComponent(c.version_id)}`;
 }
 
+/** The model's Deployment tab with "Deploy to devices" open on that version. */
+function deployToDevices(v: { model_id: string; version_id: string }, base: string): string {
+  return `${base}/models/${v.model_id}?tab=deployment&deploy=${encodeURIComponent(v.version_id)}`;
+}
+
+const FIELD_REVIEW = `?q=${encodeURIComponent('tag:field status:annotated')}`;
+
 /** "12 min", "2 h 5 min". */
 function minutes(seconds: number): string {
   const m = Math.round(seconds / 60);
@@ -70,9 +77,51 @@ function eta(seconds: number | null): string | null {
   return minutes < 90 ? `about ${minutes} min left` : `about ${Math.round(minutes / 60)} h left`;
 }
 
+/** Frames devices send back: reviewed ones feed the next retrain, 1 in 5 tests new versions. */
+function fieldStage(o: ProjectOverview, base: string): Stage {
+  const f = o.field;
+  const production = o.deployment.production[0];
+  if (!f) {
+    return {
+      key: 'field',
+      name: 'Field',
+      state: 'idle',
+      value: '—',
+      unit: 'no field frames',
+      detail: [production ? 'Devices send frames back once sampling is on' : 'Starts with a model on devices'],
+      action: production
+        ? { label: 'Set up sampling', to: `${base}/models/${production.model_id}?tab=field`, needs: 'manage', viewLabel: 'Open Field' }
+        : { label: 'Open Fleet', to: '/fleet' },
+    };
+  }
+  const { training_frames: t, field_test: test, policy } = f;
+  const due = !!policy?.is_active && t.new >= policy.every;
+  return {
+    key: 'field',
+    name: 'Field',
+    state: t.training_now ? 'running' : f.to_review > 0 || due ? 'waiting' : 'done',
+    value: n(t.new),
+    unit: policy ? `of ${n(policy.every)} for the next retrain` : 'new reviewed frames',
+    detail: [
+      f.to_review ? `${plural(f.to_review, 'frame')} to review` : `${plural(f.frames, 'frame')} from devices`,
+      t.training_now ? `${t.since_version} is training on them`
+        : !policy ? 'No retraining from them yet'
+        : !policy.is_active ? 'Retraining from them is paused'
+        : due ? (policy.cooldown_until ? 'Retrains once the cooldown ends' : 'Retrains at the next hourly check') : `${n(policy.every - t.new)} more until ${f.model_name} retrains`,
+      test.reviewed >= test.min_images
+        ? `Field test set: ${plural(test.reviewed, 'frame')}`
+        : `Field test set: ${n(test.reviewed)} of ${n(test.min_images)}`,
+    ],
+    action: f.to_review > 0
+      ? { label: 'Review frames', to: `${base}/dataset${FIELD_REVIEW}`, needs: 'review', viewLabel: 'Open Field', viewTo: `${base}/models/${f.model_id}?tab=field` }
+      : { label: 'Open Field', to: `${base}/models/${f.model_id}?tab=field` },
+  };
+}
+
 export function buildStages(o: ProjectOverview, base: string): Stage[] {
   const { data, annotation, review, dataset, training, models, deployment, monitoring, fleet } = o;
   const rollout = fleet.rollout;
+  const notSent = fleet.production_not_on_devices;
   const hasImages = data.total_images > 0;
   const production = deployment.production[0];
   const latestRun = training.latest;
@@ -181,6 +230,7 @@ export function buildStages(o: ProjectOverview, base: string): Stage[] {
       name: 'Deploy',
       state: fleet.paused_rollouts > 0 ? 'attention'
         : rollout ? 'running'
+        : notSent ? 'waiting'
         : production ? (candidate?.delta != null && candidate.delta > 0 ? 'waiting' : 'done') : candidate ? 'waiting' : 'idle',
       value: production ? production.version_name : '—',
       unit: production ? `${production.model_name} in production` : 'nothing in production',
@@ -190,18 +240,23 @@ export function buildStages(o: ProjectOverview, base: string): Stage[] {
           : production ? 'Nothing in staging' : 'Deploy a trained version',
         ...(rollout
           ? [`${rollout.status === 'paused' ? 'Paused: ' : ''}${rollout.is_rollback ? `rollback of ${rollout.version_name}` : rollout.version_name} on ${rollout.progress.updated} of ${plural(rollout.progress.total, 'device')}`]
+          : notSent
+            ? [`${notSent.version_name} not sent to ${plural(notSent.devices, 'device')} yet`]
           : fleet.devices
             ? [`${n(fleet.in_sync)} of ${plural(fleet.devices, 'edge device')} up to date`]
             : []),
       ],
       action: rollout
         ? { label: rollout.status === 'paused' ? 'Open rollout' : 'Watch rollout', to: `${base}/rollouts/${rollout.rollout_id}` }
+        : notSent
+          ? { label: 'Deploy to devices', to: deployToDevices(notSent, base), needs: 'manage', viewLabel: 'View deployment', viewTo: `${base}/models/${notSent.model_id}?tab=deployment` }
         : candidate
           ? { label: `Promote ${candidate.version_name}`, to: `${base}/models/${candidate.model_id}?tab=deployment`, needs: 'manage', viewLabel: 'View deployment' }
           : production
             ? { label: 'View deployment', to: `${base}/models/${production.model_id}?tab=deployment` }
             : { label: 'Models', to: `${base}/models` },
     },
+    fieldStage(o, base),
     {
       key: 'monitor',
       name: 'Monitor',
@@ -256,6 +311,24 @@ export function buildAttention(o: ProjectOverview, base: string): AttentionItem[
       // The reason itself starts with "Paused:"; don't say it twice.
       text: `${rollout.is_rollback ? 'Rollback of' : 'Rollout of'} ${rollout.model_name} ${rollout.version_name} to devices is paused${rollout.status_reason ? `. ${rollout.status_reason.replace(/^Paused:\s*/i, '')}` : ''}`,
       action: { label: 'Open rollout', to: `${base}/rollouts/${rollout.rollout_id}` },
+    });
+  }
+  const notSent = o.fleet.production_not_on_devices;
+  if (notSent) {
+    items.push({
+      key: 'not-on-devices',
+      level: 'waiting',
+      text: `${notSent.model_name} ${notSent.version_name} is in production, but ${plural(notSent.devices, 'device')} running the model ${notSent.devices === 1 ? "hasn't" : "haven't"} been sent it`,
+      action: { label: 'Deploy to devices', to: deployToDevices(notSent, base), needs: 'manage', viewLabel: 'View deployment', viewTo: `${base}/models/${notSent.model_id}?tab=deployment` },
+    });
+  }
+  const field = o.field;
+  if (field && field.to_review > 0) {
+    items.push({
+      key: 'field-review',
+      level: 'waiting',
+      text: `${plural(field.to_review, 'field frame')} from devices ${field.to_review === 1 ? 'waits' : 'wait'} for review; reviewed ones teach ${field.model_name} the next round`,
+      action: { label: 'Review frames', to: `${base}/dataset${FIELD_REVIEW}`, needs: 'review', viewLabel: 'View frames' },
     });
   }
   const behind = o.fleet.devices - o.fleet.in_sync;

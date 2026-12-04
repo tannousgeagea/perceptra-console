@@ -186,6 +186,15 @@ export interface ProjectFleet {
   unreachable: number;
   active_rollouts: number;
   paused_rollouts: number;
+  /** A production version that devices running its model haven't been sent yet (no rollout on the way). */
+  production_not_on_devices?: {
+    model_id: string;
+    model_name: string;
+    version_id: string;
+    version_number: number;
+    version_name: string;
+    devices: number;
+  } | null;
   rollout: {
     rollout_id: string;
     status: RolloutStatus;
@@ -239,6 +248,19 @@ export interface ModelField {
   baseline_hours: number;
   min_inferences: number;
   places: FieldPlace[];
+  /** Field frames held out of training to compare versions on; counts once reviewed. */
+  field_test: { held_out: number; reviewed: number; min_images: number };
+  /** Reviewed field frames (not held out) the newest version's dataset hasn't got. */
+  training_frames: { new: number; since_version: string | null; training_now: boolean };
+  /** The model's "every N reviewed field frames" retraining policy, if it has one. */
+  policy: {
+    policy_id: string;
+    is_active: boolean;
+    every: number;
+    auto_submit_training: boolean;
+    last_triggered_at: string | null;
+    cooldown_until: string | null;
+  } | null;
 }
 
 export interface SamplingPolicy {
@@ -266,6 +288,8 @@ export interface FieldSample {
   image_id: string | null;
   project_image_id: number | null;
   reviewed: boolean;
+  /** Held out of training: versions are compared on it once reviewed. */
+  field_test: boolean;
   thumbnail_url: string | null;
 }
 

@@ -32,6 +32,7 @@ const TRIGGER_LABELS: Record<string, string> = {
   time_elapsed: "Time elapsed",
   combined: "Combined",
   alert: "Monitoring alert",
+  field_frames: "Reviewed field frames",
 };
 
 function formatDateTime(dt: string | null) {
@@ -93,6 +94,12 @@ const PolicyCard: React.FC<{
             <p className="font-medium">{policy.min_new_annotations}</p>
           </div>
         )}
+        {policy.trigger_type === "field_frames" && (
+          <div>
+            <span className="text-muted-foreground">Retrains every</span>
+            <p className="font-medium">{policy.min_new_field_frames} reviewed field frames</p>
+          </div>
+        )}
         {policy.min_correction_rate !== null && (
           <div>
             <span className="text-muted-foreground">Correction rate ≥</span>
@@ -109,10 +116,12 @@ const PolicyCard: React.FC<{
           <span className="text-muted-foreground">Cooldown</span>
           <p className="font-medium">{policy.min_hours_between_runs}h</p>
         </div>
-        <div>
-          <span className="text-muted-foreground">Lookback window</span>
-          <p className="font-medium">{policy.lookback_days} days</p>
-        </div>
+        {policy.trigger_type !== "field_frames" && (
+          <div>
+            <span className="text-muted-foreground">Lookback window</span>
+            <p className="font-medium">{policy.lookback_days} days</p>
+          </div>
+        )}
       </div>
 
       <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -197,8 +206,15 @@ const CreatePolicyDialog: React.FC<{ modelId: string; lockedReason?: string }> =
                 <SelectItem value="time_elapsed">Time since last training</SelectItem>
                 <SelectItem value="combined">Combined conditions</SelectItem>
                 <SelectItem value="alert">Monitoring alert</SelectItem>
+                <SelectItem value="field_frames">Reviewed field frames</SelectItem>
               </SelectContent>
             </Select>
+            {form.trigger_type === "field_frames" && (
+              <p className="text-xs text-muted-foreground">
+                Retrains once enough frames from your devices are reviewed that the newest version hasn't
+                trained on. Frames held out as the field test set don't count. Each run builds a new dataset.
+              </p>
+            )}
             {form.trigger_type === "alert" && (
               <p className="text-xs text-muted-foreground">
                 Retrains when the daily metric check raises a critical alert for this model that nobody has
@@ -235,6 +251,19 @@ const CreatePolicyDialog: React.FC<{ modelId: string; lockedReason?: string }> =
                 min={1}
                 value={form.min_new_annotations}
                 onChange={(e) => set("min_new_annotations", Number(e.target.value))}
+              />
+            </div>
+          )}
+
+          {form.trigger_type === "field_frames" && (
+            <div className="space-y-1.5">
+              <Label htmlFor="policy-field-frames">Retrain every (reviewed field frames)</Label>
+              <Input
+                id="policy-field-frames"
+                type="number"
+                min={1}
+                value={form.min_new_field_frames ?? 50}
+                onChange={(e) => set("min_new_field_frames", Number(e.target.value))}
               />
             </div>
           )}

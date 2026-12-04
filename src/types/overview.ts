@@ -1,5 +1,5 @@
 // GET /api/v1/projects/{id}/overview: one project's pipeline, stage by stage.
-import type { FleetCounts, ProjectFleet } from './fleet';
+import type { FleetCounts, ModelField, ProjectFleet } from './fleet';
 
 export interface VersionRef {
   model_id: string;
@@ -76,6 +76,15 @@ export interface ProjectOverview {
   deployment: { production: DeployedVersion[]; staging: DeployedVersion[] };
   /** Edge devices that run this project's models. */
   fleet: ProjectFleet;
+  /** Frames devices send back, and how close the next retrain from them is (one model); null until there are any. */
+  field?: (Pick<ModelField, 'field_test' | 'training_frames' | 'policy'> & {
+    model_id: string;
+    model_name: string;
+    frames: number;
+    frames_7d: number;
+    /** Field frames annotated with the device's predictions, waiting for a person. */
+    to_review: number;
+  }) | null;
   monitoring: {
     open_alerts: number;
     alerts_by_severity: Record<string, number>;
