@@ -1,7 +1,7 @@
 // The newest field samples, each with the device's detections drawn on it.
 // Open one in the annotator, or pick several for a review job.
 import { useState } from 'react';
-import { Check, ImageOff } from 'lucide-react';
+import { Check, FlaskConical, ImageOff } from 'lucide-react';
 import { Button } from '@/components/ui/ui/button';
 import { Checkbox } from '@/components/ui/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/ui/select';
@@ -65,6 +65,12 @@ function SampleCard({ sample, selectable, selected, onToggle, onOpen }: {
         {sample.reviewed && (
           <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-md bg-background/90 px-1.5 py-0.5 text-xs font-medium shadow-sm">
             <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" aria-hidden />Reviewed
+          </span>
+        )}
+        {sample.field_test && (
+          <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-md bg-background/90 px-1.5 py-0.5 text-xs font-medium shadow-sm"
+                title="Held out of training: new versions are compared with production on it once it is reviewed">
+            <FlaskConical className="h-3 w-3" aria-hidden />Field test
           </span>
         )}
       </div>

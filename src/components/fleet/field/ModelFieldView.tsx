@@ -6,6 +6,8 @@ import { Radar } from 'lucide-react';
 import { Skeleton } from '@/components/ui/ui/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/ui/toggle-group';
 import { useModelField } from '@/hooks/useFleet';
+import { useProjectPermissions } from '@/hooks/usePermissions';
+import { FieldLoopCard } from './FieldLoopCard';
 import { FieldPlaces } from './FieldPlaces';
 import { fieldSentence } from './fieldText';
 import { SampleGallery } from './SampleGallery';
@@ -17,6 +19,8 @@ export function ModelFieldView({ modelId, projectId, canManage }: { modelId: str
   const [days, setDays] = useState(14);
   const { data: field, isLoading, error } = useModelField(modelId, days);
   const sites = (field?.places ?? []).flatMap((p) => (p.site ? [p.site] : []));
+  // Retraining policies: the editor role in the project (server rule)
+  const canEdit = useProjectPermissions(projectId).can('edit');
 
   return (
     <div className="space-y-8">
@@ -50,6 +54,8 @@ export function ModelFieldView({ modelId, projectId, canManage }: { modelId: str
           <FieldPlaces field={field} />
         )}
       </section>
+
+      {field && <FieldLoopCard field={field} modelId={modelId} canEdit={canEdit} />}
 
       <SamplingPolicyCard modelId={modelId} canManage={canManage} />
 

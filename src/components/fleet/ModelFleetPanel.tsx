@@ -1,27 +1,53 @@
 // On a model's Deployment tab: the edge devices that run it, its rollouts,
-// and "Deploy to devices" (project admins).
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+// and "Deploy to devices" (project admins). After a promotion it says when the
+// devices still run an older version: production and the devices are separate.
+import { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, Router, Send } from 'lucide-react';
 import { Button } from '@/components/ui/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/ui/card';
 import { Skeleton } from '@/components/ui/ui/skeleton';
 import { useModelDevices, useRollouts } from '@/hooks/useFleet';
 import { cn } from '@/lib/utils';
+import type { RolloutStatus } from '@/types/fleet';
 import type { ModelDetail } from '@/types/models';
 import { DeployToDevicesDialog } from './DeployToDevicesDialog';
 import { DeviceStatusMark, RolloutBar, RolloutStatusMark } from './FleetBits';
 import { ago, canaryMinutesLeft, deviceModelSentence, plural, progressSentence, versionLabel } from './format';
 
+const ACTIVE: RolloutStatus[] = ['preparing', 'canary', 'rolling', 'paused'];
+
 export function ModelFleetPanel({ model, canManage }: { model: ModelDetail; canManage: boolean }) {
   const { data: devices = [], isLoading } = useModelDevices(model.id);
   const { data: rollouts = [] } = useRollouts({ model_id: model.id, limit: 5 });
+  // ?deploy=<version id> (from the overview or right after a promotion) opens the dialog on that version
+  const [searchParams, setSearchParams] = useSearchParams();
+  const asked = searchParams.get('deploy') ?? undefined;
   const [open, setOpen] = useState(false);
+  const [versionId, setVersionId] = useState<string | undefined>(asked);
+  const openFor = (id?: string) => { setVersionId(id); setOpen(true); };
+  // Permissions load after the page: open once they allow it
+  useEffect(() => {
+    if (asked && canManage) { setVersionId(asked); setOpen(true); }
+  }, [asked, canManage]);
+  const onOpenChange = (next: boolean) => {
+    setOpen(next);
+    if (!next && searchParams.has('deploy')) {
+      setSearchParams((prev) => { const p = new URLSearchParams(prev); p.delete('deploy'); return p; }, { replace: true });
+    }
+  };
 
   const live = devices.filter((d) => d.status !== 'revoked');
   // Runs it = a version is asked of the device or installed (a failed first install leaves neither)
   const running = live.filter((d) => d.models.some((m) => m.desired || m.reported));
   const inStep = running.filter((d) => d.models.every((m) => m.in_sync)).length;
+  // Promoted to production but not sent to the devices that run the model (the server's overview uses the same rule)
+  const production = model.versions.find((v) => v.deployment_status === 'production');
+  const productionName = production ? production.version_name || `v${production.version_number}` : '';
+  const rolling = rollouts.some((r) => ACTIVE.includes(r.status));
+  const notSent = production && !rolling
+    ? running.filter((d) => d.models.some((m) => m.model_id === model.id && m.desired?.version_id !== production.id)).length
+    : 0;
 
   return (
     <Card>
@@ -34,11 +60,23 @@ export function ModelFleetPanel({ model, canManage }: { model: ModelDetail; canM
               : 'Send a version to machines at your sites; each one checks it works and goes back if it doesn\'t.'}
           </CardDescription>
         </div>
-        <Button onClick={() => setOpen(true)} disabled={!canManage} title={canManage ? undefined : 'Needs the admin role in this project'} className="shrink-0">
+        <Button onClick={() => openFor(undefined)} disabled={!canManage} title={canManage ? undefined : 'Needs the admin role in this project'} className="shrink-0">
           <Send className="mr-2 h-4 w-4" aria-hidden />Deploy to devices
         </Button>
       </CardHeader>
       <CardContent className="space-y-6">
+        {production && notSent > 0 && (
+          <div className="flex flex-col gap-3 rounded-md border border-amber-300/60 bg-amber-50 px-4 py-3 dark:border-amber-500/30 dark:bg-amber-950/20 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm">
+              <span className="font-medium">{productionName} is in production</span>, but {plural(notSent, 'device')} running
+              this model {notSent === 1 ? 'still runs' : 'still run'} an older version. Devices only change when you send them a version.
+            </p>
+            <Button size="sm" className="shrink-0" onClick={() => openFor(production.id)} disabled={!canManage}
+                    title={canManage ? undefined : 'Needs the admin role in this project'}>
+              <Send className="mr-2 h-4 w-4" aria-hidden />Deploy {productionName} to devices
+            </Button>
+          </div>
+        )}
         {rollouts.length > 0 && (
           <div className="space-y-2">
             <h3 className="text-sm font-medium">Rollouts</h3>
@@ -107,7 +145,7 @@ export function ModelFleetPanel({ model, canManage }: { model: ModelDetail; canM
           )}
         </div>
       </CardContent>
-      <DeployToDevicesDialog model={model} open={open} onOpenChange={setOpen} />
+      <DeployToDevicesDialog model={model} open={open} onOpenChange={onOpenChange} versionId={versionId} />
     </Card>
   );
 }
