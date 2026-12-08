@@ -2,7 +2,7 @@
 // running the model, sites, labels, single devices), pick how carefully.
 // The count of devices reached updates as you choose, using the server's rule:
 // enrolled, unrevoked devices matching any of the choices.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/ui/button';
 import { Checkbox } from '@/components/ui/ui/checkbox';
@@ -78,6 +78,7 @@ export function DeployToDevicesDialog({ model, open, onOpenChange, versionId: in
 
   const [versionId, setVersionId] = useState(defaultVersion);
   const [runningModel, setRunningModel] = useState(false);
+  const runningTouched = useRef(false);
   const [siteIds, setSiteIds] = useState<string[]>([]);
   const [labels, setLabels] = useState<string[]>([]);
   const [deviceIds, setDeviceIds] = useState<string[]>([]);
@@ -98,6 +99,7 @@ export function DeployToDevicesDialog({ model, open, onOpenChange, versionId: in
     if (!open) return;
     setVersionId(defaultVersion);
     setRunningModel(running.length > 0);
+    runningTouched.current = false;
     setSiteIds([]);
     setLabels([]);
     setDeviceIds([]);
@@ -108,6 +110,12 @@ export function DeployToDevicesDialog({ model, open, onOpenChange, versionId: in
     create.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  // Opened from a link (?deploy=…), the dialog can open before the devices load:
+  // apply the same default once they arrive, unless the box was already changed.
+  useEffect(() => {
+    if (open && !runningTouched.current && running.length > 0) setRunningModel(true);
+  }, [open, running.length]);
 
   const reached = useMemo(() => eligible.filter((d) =>
     (runningModel && running.includes(d))
@@ -192,7 +200,8 @@ export function DeployToDevicesDialog({ model, open, onOpenChange, versionId: in
             ) : (
               <>
                 <label className={cn('flex items-center gap-2.5 text-sm', running.length === 0 && 'opacity-60')}>
-                  <Checkbox className={SQUARE} checked={runningModel} disabled={running.length === 0} onCheckedChange={(c) => setRunningModel(c === true)} />
+                  <Checkbox className={SQUARE} checked={runningModel} disabled={running.length === 0}
+                            onCheckedChange={(c) => { runningTouched.current = true; setRunningModel(c === true); }} />
                   Every device that runs {model.name} now ({running.length})
                 </label>
                 <div className="grid gap-4 sm:grid-cols-2">

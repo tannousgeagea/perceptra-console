@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { useDeployVersion, useUndeployVersion } from "@/hooks/useModelDeploy";
 import { useParams } from "react-router-dom";
 import { useProjectPermissions } from "@/hooks/usePermissions";
+import { useSystemInfo } from "@/hooks/useSystemInfo";
 import { DeploymentHistory } from "./DeploymentHistory";
 import { ModelFleetPanel } from "@/components/fleet/ModelFleetPanel";
 import { Layers, Settings, ArrowUpRight, ArrowDownLeft, Copy } from "lucide-react";
@@ -33,6 +34,8 @@ const ModelDeploymentView: React.FC<{ model: ModelDetail }> = ({ model }) => {
   const { projectId } = useParams<{ projectId: string }>();
   const canManage = useProjectPermissions(projectId).can('manage');
   const manageHint = canManage ? undefined : 'Needs the admin role in this project';
+  // Without a hosted inference service, production versions run where Fleet sends them
+  const hosted = useSystemInfo().data?.hosted_inference ?? false;
 
   const productionVersion = model.versions.find(
     (v) => v.deployment_status === "production"
@@ -57,7 +60,7 @@ const ModelDeploymentView: React.FC<{ model: ModelDetail }> = ({ model }) => {
       <Card>
         <CardHeader>
           <CardTitle>Deployment Status</CardTitle>
-          <CardDescription>Current inference service configuration</CardDescription>
+          <CardDescription>Which version is in production and staging, and where it runs</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -95,9 +98,11 @@ const ModelDeploymentView: React.FC<{ model: ModelDetail }> = ({ model }) => {
             <div className="space-y-2">
               <h3 className="font-medium flex items-center gap-2 text-sm">
                 <Settings className="h-4 w-4 text-muted-foreground" />
-                API Status
+                {hosted ? "API Status" : "Where it runs"}
               </h3>
-              {productionVersion ? (
+              {!hosted ? (
+                <p className="text-sm text-muted-foreground">On your devices and servers, sent through Fleet below</p>
+              ) : productionVersion ? (
                 <Badge variant="outline" className="border-0 bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300">
                   Active
                 </Badge>
@@ -109,6 +114,8 @@ const ModelDeploymentView: React.FC<{ model: ModelDetail }> = ({ model }) => {
             </div>
           </div>
 
+          {/* Only a server with a hosted inference service answers on this endpoint */}
+          {hosted && (
           <div className="mt-6 border rounded-md p-4">
             <h3 className="font-medium mb-2 text-sm">Inference Endpoint</h3>
             {inferenceEndpoint ? (
@@ -136,6 +143,7 @@ const ModelDeploymentView: React.FC<{ model: ModelDetail }> = ({ model }) => {
               <code>X-API-Key</code> header. Create keys under Settings → API Keys.
             </p>
           </div>
+          )}
         </CardContent>
       </Card>
 
