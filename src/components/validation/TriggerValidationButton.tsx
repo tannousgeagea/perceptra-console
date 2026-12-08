@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useProgress } from "@/hooks/useProgress";
 import { useTriggerValidation } from "@/hooks/useTriggerValidation";
 import { Button } from "@/components/ui/ui/button";
 import { Loader2 } from "lucide-react";
@@ -9,28 +10,35 @@ interface TriggerValidationButtonProps {
   onValidationComplete?: () => void;
 }
 
+// The request only queues the run (an inference job on the organization's compute):
+// progress, success and failure come from the task it reports to.
 const TriggerValidationButton = ({ modelVersionId, onValidationComplete }: TriggerValidationButtonProps) => {
   const [taskId] = useState(() => `validate-${modelVersionId}-${Date.now()}`);
+  const [queued, setQueued] = useState(false);
 
   const {
     mutate,
-    isPending,
+    isPending: isQueuing,
     isError,
     error,
-    isSuccess,
   } = useTriggerValidation(taskId);
 
+  const onComplete = useCallback(() => onValidationComplete?.(), [onValidationComplete]);
+  const [failed, setFailed] = useState(false);
+  const { progress } = useProgress({ taskId, pollingInterval: 2000, onComplete, enabled: queued && !failed });
+  useEffect(() => {
+    if (queued && progress.status === 'failed') setFailed(true);
+  }, [queued, progress.status]);
+  const isSuccess = queued && progress.isComplete && !failed;
+  const isPending = isQueuing || (queued && !progress.isComplete && !failed);
+
   const handleClick = () => {
-    mutate(modelVersionId, {
-      onSuccess: () => {
-        onValidationComplete?.()
-      },
-    });
+    mutate(modelVersionId, { onSuccess: () => setQueued(true) });
   };
 
   return (
     <div className="space-y-2 p-6 w-full">
-      <Button onClick={handleClick} disabled={isPending || !modelVersionId}>
+      <Button onClick={handleClick} disabled={isPending || isSuccess || !modelVersionId}>
         {isPending ? (
           <>
             <Loader2 className="animate-spin mr-2 h-4 w-4" />
@@ -44,6 +52,12 @@ const TriggerValidationButton = ({ modelVersionId, onValidationComplete }: Trigg
       {isError && (
         <p className="text-sm text-red-500">
           {(error as Error).message}
+        </p>
+      )}
+
+      {failed && (
+        <p className="text-sm text-red-500">
+          {progress.message || 'Validation failed.'}
         </p>
       )}
 

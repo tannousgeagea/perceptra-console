@@ -283,15 +283,18 @@ const CreatePolicyDialog: React.FC<{ modelId: string; lockedReason?: string }> =
           )}
 
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label>Lookback (days)</Label>
-              <Input
-                type="number"
-                min={1}
-                value={form.lookback_days}
-                onChange={(e) => set("lookback_days", Number(e.target.value))}
-              />
-            </div>
+            {/* Field frames count against the newest version's dataset, not a time window */}
+            {form.trigger_type !== "field_frames" && (
+              <div className="space-y-1.5">
+                <Label>Lookback (days)</Label>
+                <Input
+                  type="number"
+                  min={1}
+                  value={form.lookback_days}
+                  onChange={(e) => set("lookback_days", Number(e.target.value))}
+                />
+              </div>
+            )}
             <div className="space-y-1.5">
               <Label>Min cooldown (hours)</Label>
               <Input
@@ -303,14 +306,17 @@ const CreatePolicyDialog: React.FC<{ modelId: string; lockedReason?: string }> =
             </div>
           </div>
 
-          <div className="flex items-center justify-between">
-            <Label htmlFor="auto-version">Auto-create dataset version</Label>
-            <Switch
-              id="auto-version"
-              checked={form.auto_create_dataset_version}
-              onCheckedChange={(v) => set("auto_create_dataset_version", v)}
-            />
-          </div>
+          {/* This trigger always builds a new dataset version (the help text says so) */}
+          {form.trigger_type !== "field_frames" && (
+            <div className="flex items-center justify-between">
+              <Label htmlFor="auto-version">Auto-create dataset version</Label>
+              <Switch
+                id="auto-version"
+                checked={form.auto_create_dataset_version}
+                onCheckedChange={(v) => set("auto_create_dataset_version", v)}
+              />
+            </div>
+          )}
           <div className="flex items-center justify-between">
             <Label htmlFor="auto-train">Auto-submit training</Label>
             <Switch
