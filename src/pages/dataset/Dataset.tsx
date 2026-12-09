@@ -8,7 +8,8 @@ import { ProjectImageGrid } from '@/components/dataset/ProjectImageGrid';
 import { ProjectImageTable } from '@/components/dataset/ProjectImageTable';
 import { Skeleton } from '@/components/ui/ui/skeleton';
 import { Alert, AlertDescription } from '@/components/ui/ui/alert';
-import { AlertCircle, CheckCircle2, Trash2 } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ScanSearch, Trash2 } from 'lucide-react';
+import { RunInferenceDialog } from '@/components/inference/RunInferenceDialog';
 import { useSearchParser } from '@/hooks/useSearchParser';
 import { buildImageQuery } from '@/hooks/useImages';
 import { PaginationControls } from '@/components/ui/ui/pagination-control';
@@ -66,6 +67,7 @@ export default function ProjectDataset() {
   const setCurrentPage = (page: number) => updateParams({ page: page > 1 ? page : null });
   const setItemsPerPage = (limit: number) => updateParams({ limit: limit === 20 ? null : limit, page: null });
   const [showAnnotations, setShowAnnotations] = useState(true);
+  const [runOpen, setRunOpen] = useState(false);
   const { toast } = useToast();
 
   const { operation, runBulkReview, runBulkDeleteProject, runBulkTag, cancelOperation, clearOperation } = useBulkOperations(projectId);
@@ -151,7 +153,6 @@ export default function ProjectDataset() {
   }, [selection, runBulkTag, toast, refetch]);
 
 
-  console.log(selection.selectedIds)
   return (
     <div className="min-h-screen w-full p-6 space-y-6 bg-background">
       <div className='space-y-6'>
@@ -185,6 +186,14 @@ export default function ProjectDataset() {
           onClearSelection={selection.clear}
           actions={[
             {
+              id: 'run-inference',
+              label: 'Run model',
+              icon: <ScanSearch className="w-4 h-4" />,
+              variant: 'secondary',
+              disabledReason: lacks('edit', 'Running a model needs the editor role in this project'),
+              onClick: () => setRunOpen(true),
+            },
+            {
               id: 'review',
               label: 'Review',
               icon: <CheckCircle2 className="w-4 h-4" />,
@@ -209,6 +218,13 @@ export default function ProjectDataset() {
           onOperationComplete={clearOperation}
           onBulkTag={handleBulkTag}
           tagDisabledReason={canTag ? undefined : 'Tagging needs the editor role in this project'}
+        />
+
+        <RunInferenceDialog
+          projectId={projectId!}
+          open={runOpen}
+          onOpenChange={setRunOpen}
+          projectImageIds={Array.from(selection.selectedIds, Number).filter(Number.isFinite)}
         />
 
         <SelectAllMatchingBanner

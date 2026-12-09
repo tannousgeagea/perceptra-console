@@ -51,6 +51,8 @@ const ModelCompare = lazy(() => import('./pages/models/ModelCompare'));
 const ModelTraining = lazy(() => import('./pages/models/ModelTraining'));
 const CreateModel = lazy(() => import('./pages/models/CreateModel'));
 const SessionsPage = lazy(() => import('./pages/training_sessions/TrainingSession'));
+const InferenceRuns = lazy(() => import('./pages/inference/InferenceRuns'));
+const InferenceRun = lazy(() => import('./pages/inference/InferenceRun'));
 const SessionDetailPage = lazy(() => import('./pages/training_sessions/TrainingSessionDetails'));
 const TeamProgress = lazy(() => import('./pages/team_progress/TeamProgress'));
 const Inference = lazy(() => import('./pages/inference/Inference'));
@@ -164,6 +166,8 @@ const App = () => {
                         <Route path="models/:modelId/compare" element={<ModelCompare />} />
                         <Route path="rollouts/:rolloutId" element={<RolloutDetail />} />
                         <Route path="evaluation" element={<Evaluation />} />
+                        <Route path="inference" element={<InferenceRuns />} />
+                        <Route path="inference/:jobId" element={<InferenceRun />} />
                         <Route path="auto-annotate" element={<AutoAnnotate />} />
                         <Route path="sessions" element={<SessionsPage />} />
                         <Route path="sessions/:sessionId" element={<SessionDetailPage />} />
