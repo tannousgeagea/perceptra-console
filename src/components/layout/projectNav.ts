@@ -8,6 +8,7 @@ import {
   LineChart,
   Link2,
   Pencil,
+  ScanSearch,
   Workflow,
   Sparkle,
   Tags,
@@ -43,6 +44,7 @@ export const projectNavItems = (projectId: string): ProjectNavItem[] => [
   { section: 'Models', label: 'Models', path: `/projects/${projectId}/models`, icon: Brain },
   { section: 'Models', label: 'Training', path: `/projects/${projectId}/sessions`, icon: ActivitySquare, keywords: ['sessions', 'train'] },
   { section: 'Models', label: 'Evaluation', path: `/projects/${projectId}/evaluation`, icon: ChartCandlestick, keywords: ['metrics', 'map'] },
+  { section: 'Models', label: 'Model runs', path: `/projects/${projectId}/inference`, icon: ScanSearch, keywords: ['inference', 'predict', 'test', 'run model'] },
   { section: 'Settings', label: 'Classes', path: `/projects/${projectId}/classes`, icon: Tags, keywords: ['labels', 'categories'] },
   { section: 'Settings', label: 'Members', path: `/projects/${projectId}/members`, icon: Users, keywords: ['team', 'roles', 'permissions'] },
 ];
