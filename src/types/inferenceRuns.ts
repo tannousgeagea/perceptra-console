@@ -4,7 +4,7 @@ export type RunStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancel
 export type RunImageFilter = 'all' | 'mistakes' | 'missed' | 'false' | 'failed' | 'no_truth';
 
 export interface RunWhere {
-  kind: 'agent' | 'platform' | 'other' | null;
+  kind: 'agent' | 'platform' | 'cluster' | 'cloud' | 'other' | null;
   label: string;
 }
 
@@ -74,7 +74,13 @@ export interface RunSummary extends RunVersionRef {
   runtime: RunRuntime;
   attempts: number;
   error: string | null;
-  result_summary: { images?: number; predictions?: number; failed_images?: number };
+  result_summary: {
+    images?: number;
+    predictions?: number;
+    failed_images?: number;
+    /** The cluster or RunPod couldn't run it, so the platform's workers did */
+    runner_failed?: { provider: string; reason: string };
+  };
   created_by: string | null;
   created_at: string;
   started_at: string | null;

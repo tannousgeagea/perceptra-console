@@ -105,11 +105,13 @@ export const validateProfileCredentials = async (
 /** Test credentials for a provider before a profile exists (org admins; nothing is stored). */
 export const testProviderConnection = async (
   providerId: number,
-  credentials: Record<string, string>
+  credentials: Record<string, string>,
+  // A cluster or RunPod is tested with the profile's settings (namespace, …) and instance type
+  extra: { settings?: Record<string, unknown>; instance_type?: string } = {}
 ): Promise<CredentialValidationResponse> => {
   const response = await apiFetch(`/api/v1/compute/providers/${providerId}/validate`, {
     method: "POST",
-    body: JSON.stringify({ credentials }),
+    body: JSON.stringify({ credentials, ...extra }),
   });
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));

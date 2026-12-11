@@ -29,6 +29,7 @@ import { Badge } from "@/components/ui/ui/badge";
 import { useModelDetail } from "@/hooks/useModels";
 import { useProjectDatasets } from "@/hooks/useProjectDatasets";
 import { useComputeProfiles } from "@/hooks/useCompute";
+import { canTrain } from "@/types/compute";
 import { ModelDetail, TrainingConfig, TrainingTriggerRequest } from "@/types/models";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/ui/radio-group";
 import { Separator } from "@/components/ui/ui/separator";
@@ -81,7 +82,8 @@ const StartTrainingDialog: React.FC<StartTrainingDialogProps> = ({
   // The project's exported dataset versions, and the organization's compute profiles.
   const { data: datasets = [], isLoading: datasetsLoading } = useProjectDatasets(model?.project_id ?? "");
   const { data: computeProfiles = [] } = useComputeProfiles();
-  const activeProfiles = computeProfiles.filter((p) => p.is_active);
+  // A cluster or RunPod profile runs inference jobs only
+  const activeProfiles = computeProfiles.filter((p) => p.is_active && canTrain(p.provider));
 
 
   // Get sorted versions (latest first)

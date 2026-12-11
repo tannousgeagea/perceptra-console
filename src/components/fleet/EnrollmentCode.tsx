@@ -47,6 +47,8 @@ export function EnrollmentCode({ enrollment, deviceName }: { enrollment: Enrollm
   const [withKey, setWithKey] = useState(true);
   const [apiKey] = useState(newApiKey);
   const serve = isHttpUrl(serveUrl.trim()) ? serveUrl.trim().replace(/\/+$/, '') : '';
+  // Publish the service on the port the address names, so applications reach it there
+  const hostPort = (serve && serve.match(/^https?:\/\/[^/:]+:(\d{1,5})(?:\/|$)/i)?.[1]) || '8080';
   const url = enrollment.platform_url || platformUrl();
   const pip = [
     'pip install ./edge-agent',
@@ -91,7 +93,7 @@ export function EnrollmentCode({ enrollment, deviceName }: { enrollment: Enrollm
     '    environment:',
     '      MALUMETRIX_AGENT_URL: http://edge-agent:7070',
     ...(serve && withKey ? [`      INFER_API_KEY: ${apiKey}`] : []),
-    '    ports: ["8080:8080"]',
+    `    ports: ["${hostPort}:8080"]`,
     'volumes:',
     '  malumetrix-data:',
   ].join('\n');

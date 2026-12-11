@@ -31,7 +31,12 @@ export interface ComputeProvider {
   requires_user_credentials: boolean;
   is_active: boolean;
   available_instances: ComputeInstanceInfo[];
+  /** What it can run here; a cluster or RunPod runs inference jobs only */
+  runs?: ('training' | 'inference')[];
 }
+
+/** Whether a profile on this provider can train (older servers don't say: assume yes) */
+export const canTrain = (p?: Pick<ComputeProvider, 'runs'> | null) => !p?.runs || p.runs.includes('training');
 
 export interface ComputeProfile {
   id: string;
@@ -43,6 +48,8 @@ export interface ComputeProfile {
   max_cost_per_hour?: number;
   max_training_hours: number;
   has_credentials: boolean;
+  /** Provider settings that aren't secret (Kubernetes namespace, GPUs, …) */
+  settings?: Record<string, unknown>;
   is_active: boolean;
   is_default: boolean;
   created_at: string;
@@ -59,6 +66,7 @@ export interface ComputeProfileCreateData {
   max_training_hours?: number;
   is_default?: boolean;
   user_credentials?: ComputeCredentials;
+  settings?: Record<string, unknown>;
 }
 
 // Credential types for different providers
@@ -84,7 +92,7 @@ export interface AzureCredentials {
 }
 
 export interface RunpodCredentials {
-  api_key: string;
+  runpod_api_key: string;
 }
 
 export interface ModalCredentials {
@@ -93,8 +101,8 @@ export interface ModalCredentials {
 }
 
 export interface KubernetesCredentials {
+  /** YAML; the namespace and resources are the profile's settings */
   kubeconfig: string;
-  namespace?: string;
 }
 
 export interface OnPremiseCredentials {
@@ -134,6 +142,7 @@ export interface ComputeProfileUpdateRequest {
   max_cost_per_hour?: number;
   max_training_hours?: number;
   user_credentials?: Record<string, any>;
+  settings?: Record<string, unknown>;
   is_active?: boolean;
   is_default?: boolean;
 }

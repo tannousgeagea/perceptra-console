@@ -18,6 +18,7 @@ import {
 import { Skeleton } from "@/components/ui/ui/skeleton";
 import { Badge } from "@/components/ui/ui/badge";
 import { useComputeProfiles } from "@/hooks/useCompute";
+import { canTrain } from "@/types/compute";
 import { useAgents } from "@/hooks/useAgents";
 
 interface ComputeTabProps {
@@ -26,7 +27,9 @@ interface ComputeTabProps {
 }
 
 const ComputeTab: React.FC<ComputeTabProps> = ({ form, isTraining }) => {
-  const { data: profiles = [], isLoading: profilesLoading } = useComputeProfiles();
+  const { data: allProfiles = [], isLoading: profilesLoading } = useComputeProfiles();
+  // A cluster or RunPod profile runs inference jobs only
+  const profiles = allProfiles.filter((p) => canTrain(p.provider));
 
   const selectedProfileId = form.watch("computeProfileId");
   const selectedProfile = profiles.find((p) => p.id === selectedProfileId);

@@ -268,6 +268,15 @@ export default function InferenceRun() {
           {run.status === 'pending' && run.where.kind === 'agent' && (
             <p>An agent picks it up within a few seconds; with no agent online for 10 minutes, the platform's workers run it.</p>
           )}
+          {run.status === 'pending' && (run.where.kind === 'cluster' || run.where.kind === 'cloud') && (
+            <p>A container is starting there for this run (the first start pulls its image). If it hasn't started within 15 minutes, the platform's workers run it.</p>
+          )}
+          {run.result_summary.runner_failed && (
+            <p>
+              {run.result_summary.runner_failed.provider} couldn't run it ({run.result_summary.runner_failed.reason}), so
+              the platform's workers took over.
+            </p>
+          )}
           {run.attempts > 1 && <p>Restarted {plural(run.attempts - 1, 'time')} after the executor stopped responding; images already done were kept.</p>}
           {run.runtime.ir_version_lowered_from && (
             <p>The model file declares ONNX IR {run.runtime.ir_version_lowered_from}, newer than this runtime reads; it ran with the IR version its operators need.</p>

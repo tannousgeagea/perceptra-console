@@ -10,7 +10,7 @@ import { toast } from 'sonner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/ui/tabs';
 import { AgentManagement } from '@/components/agents/AgentManagement';
 import { testProviderConnection } from '@/hooks/useCompute';
-import { ComputeProvider, ComputeStrategy, ComputeCredentials, CredentialField, ComputeProfile, ComputeProfileUpdateRequest } from '@/types/compute';
+import { ComputeProvider, ComputeStrategy, ComputeCredentials, CredentialField, ComputeProfile, ComputeProfileUpdateRequest, canTrain } from '@/types/compute';
 import { Cpu, Cloud, Server, Zap, CheckCircle2, XCircle, Loader2, Eye, EyeOff, Key } from 'lucide-react';
 import { ComputeProfileCard } from './ComputeProfileCard';
 import { NOT_A_LOGIN, credentialAutoComplete } from '@/lib/formAutofill';
@@ -30,6 +30,31 @@ const strategyOptions: { value: ComputeStrategy; label: string; description: str
   { value: 'queue', label: 'Queue on Platform GPUs', description: 'Wait for platform resources' },
 ];
 
+/** Settings of the runners the platform starts per inference job (compute/runners.py on the hub) */
+type RunnerSetting = { key: string; label: string; placeholder: string; hint?: string; numeric?: boolean };
+const RUNNER_SETTINGS: Partial<Record<string, RunnerSetting[]>> = {
+  kubernetes: [
+    { key: 'namespace', label: 'Namespace', placeholder: 'default', hint: 'Where the Jobs are created' },
+    { key: 'gpus', label: 'GPUs per job', placeholder: '0', numeric: true, hint: '0 runs on CPU' },
+    { key: 'cpu', label: 'CPU per job', placeholder: '1' },
+    { key: 'memory', label: 'Memory per job', placeholder: '2Gi' },
+  ],
+  runpod: [
+    { key: 'cloud', label: 'Cloud', placeholder: 'SECURE', hint: 'SECURE or COMMUNITY' },
+    { key: 'gpu_count', label: 'GPUs per pod', placeholder: '1', numeric: true },
+  ],
+};
+
+/** The settings typed in, without empty ones; numbers as numbers */
+function runnerSettingsOf(providerType: string, values: Record<string, string>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const s of RUNNER_SETTINGS[providerType] ?? []) {
+    const v = (values[s.key] ?? '').trim();
+    if (v) out[s.key] = s.numeric ? Number(v) : v;
+  }
+  return out;
+}
+
 export function ComputeSettings() {
   const [selectedProvider, setSelectedProvider] = useState<ComputeProvider | null>(null);
   const [testing, setTesting] = useState(false);  
@@ -44,6 +69,7 @@ export function ComputeSettings() {
   });
 
   const [credentials, setCredentials] = useState<Partial<ComputeCredentials>>({});
+  const [runnerSettings, setRunnerSettings] = useState<Record<string, string>>({});
   const [showSecrets, setShowSecrets] = useState<Record<string, boolean>>({});
   const { data: providers = [], isLoading: loadingProviders } = useComputeProviders();
   const { data: profiles = [], isLoading: loadingProfiles } = useComputeProfiles();
@@ -59,6 +85,7 @@ export function ComputeSettings() {
         is_default: false,
       });
       setCredentials({});
+      setRunnerSettings({});
       setShowSecrets({});
     },
   });
@@ -87,6 +114,7 @@ export function ComputeSettings() {
     const provider = providers.find(p => p.id === Number(providerId));
     setSelectedProvider(provider || null);
     setCredentials({});
+    setRunnerSettings({});
     setShowSecrets({});
     if (provider?.available_instances.length) {
       setFormData(prev => ({
@@ -118,6 +146,14 @@ export function ComputeSettings() {
         { key: 'azure_client_secret', label: 'Client Secret', secret: true },
       ];
     }
+    if (providerType === 'kubernetes') {
+      return [
+        {
+          key: 'kubeconfig', label: 'Kubeconfig', secret: true, multiline: true,
+          placeholder: 'apiVersion: v1\nkind: Config\n… (use a service account token: sign-in plugins such as aws or gcloud can\'t run on the platform)',
+        },
+      ];
+    }
     if (providerType.includes('runpod')) {
       return [
         { key: 'runpod_api_key', label: 'RunPod API Key', secret: true },
@@ -143,6 +179,10 @@ export function ComputeSettings() {
       const result = await testProviderConnection(
         selectedProvider.id,
         credentials as Record<string, string>,
+        {
+          settings: runnerSettingsOf(selectedProvider.provider_type, runnerSettings),
+          instance_type: formData.instance_type,
+        },
       );
       if (!result.tested) {
         toast.info(result.message);
@@ -183,6 +223,7 @@ export function ComputeSettings() {
       max_training_hours: formData.max_training_hours,
       is_default: formData.is_default,
       user_credentials: selectedProvider.requires_user_credentials ? credentials as ComputeCredentials : undefined,
+      settings: runnerSettingsOf(selectedProvider.provider_type, runnerSettings),
     });
   };
 
@@ -283,6 +324,9 @@ export function ComputeSettings() {
                             <Server className="h-4 w-4 text-muted-foreground" />
                           )}
                           <span>{provider.name}</span>
+                          {!canTrain(provider) && (
+                            <span className="text-xs text-muted-foreground">(inference only)</span>
+                          )}
                           {provider.requires_user_credentials && (
                             <span className="text-xs text-muted-foreground">(credentials required)</span>
                           )}
@@ -293,6 +337,12 @@ export function ComputeSettings() {
                 </Select>
                 {selectedProvider && (
                   <p className="text-sm text-muted-foreground">{selectedProvider.description}</p>
+                )}
+                {selectedProvider && !canTrain(selectedProvider) && (
+                  <p className="text-sm text-muted-foreground">
+                    Runs inference jobs: model comparisons, auto-annotation and Run model. The platform starts one
+                    container per job there and stops it when the job ends. Training uses another profile.
+                  </p>
                 )}
               </div>
 
@@ -349,7 +399,7 @@ export function ComputeSettings() {
                 </div>
               )}
 
-              <div className="space-y-2">
+              {canTrain(selectedProvider) && <div className="space-y-2">
                 <Label>Training Strategy</Label>
                 <Select
                   value={formData.strategy}
@@ -369,7 +419,7 @@ export function ComputeSettings() {
                     ))}
                   </SelectContent>
                 </Select>
-              </div>
+              </div>}
 
               <div className="grid gap-6 md:grid-cols-2">
                 <div className="space-y-4">
@@ -382,7 +432,7 @@ export function ComputeSettings() {
                     step={1}
                   />
                 </div>
-                <div className="space-y-4">
+                {canTrain(selectedProvider) && <div className="space-y-4">
                   <Label>Max Training Hours: {formData.max_training_hours}h</Label>
                   <Slider
                     value={[formData.max_training_hours]}
@@ -391,7 +441,7 @@ export function ComputeSettings() {
                     max={168}
                     step={1}
                   />
-                </div>
+                </div>}
               </div>
 
               <div className="space-y-2">
@@ -415,6 +465,27 @@ export function ComputeSettings() {
               </div>
 
 
+              {selectedProvider && RUNNER_SETTINGS[selectedProvider.provider_type] && (
+                <div className="space-y-3">
+                  <Label className="text-base font-medium">Each job's container</Label>
+                  <div className="grid gap-4 md:grid-cols-2">
+                    {RUNNER_SETTINGS[selectedProvider.provider_type]!.map((s) => (
+                      <div key={s.key} className="space-y-1">
+                        <Label htmlFor={`runner-${s.key}`}>{s.label}</Label>
+                        <Input
+                          id={`runner-${s.key}`}
+                          inputMode={s.numeric ? 'numeric' : undefined}
+                          placeholder={s.placeholder}
+                          value={runnerSettings[s.key] ?? ''}
+                          onChange={(e) => setRunnerSettings({ ...runnerSettings, [s.key]: e.target.value })}
+                        />
+                        {s.hint && <p className="text-xs text-muted-foreground">{s.hint}</p>}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {selectedProvider?.requires_user_credentials && (
                 <div className="space-y-4 rounded-lg border border-border bg-muted/30 p-4">
                   <div className="flex items-center gap-2">
@@ -422,7 +493,8 @@ export function ComputeSettings() {
                     <Label className="text-base font-medium">Provider Credentials</Label>
                   </div>
                   <p className="text-sm text-muted-foreground">
-                    Enter your {selectedProvider.name} credentials to enable training on this platform
+                    Enter your {selectedProvider.name} credentials. They're stored encrypted and used only to
+                    start and stop this organization's jobs.
                   </p>
                   <div className="grid gap-4 md:grid-cols-2">
                     {getCredentialFields(selectedProvider.provider_type).map((field) => (
