@@ -23,7 +23,6 @@ import {
   Pencil,
   PlayCircle,
   Router,
-  Scan,
   ScanEye,
   Server,
   Settings,
@@ -140,8 +139,7 @@ const PaletteBody = ({ close }: { close: () => void }) => {
     { label: 'Upload', to: '/upload', icon: Upload, keywords: ['import'] },
     { label: 'Link from storage', to: '/link', icon: Link2, keywords: ['register', 's3', 'bucket'] },
     { label: 'Similarity scans', to: '/similarity/scans', icon: ScanEye, keywords: ['duplicates'] },
-    { label: 'Inference', to: '/inference', icon: Scan, keywords: ['predict', 'test model'] },
-    { label: 'Fleet', to: '/fleet', icon: Router, keywords: ['devices', 'edge', 'rollouts', 'sites', 'deploy'] },
+    { label: 'Fleet', to: '/fleet', icon: Router, keywords: ['devices', 'edge', 'rollouts', 'sites', 'deploy', 'servers', 'endpoints', 'serving'] },
     { label: 'Activity', to: '/activity', icon: Activity, keywords: ['history', 'log'] },
     ...(orgId
       ? [

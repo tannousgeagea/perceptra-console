@@ -8,6 +8,4 @@ export interface SystemInfo {
   public_url_source: '' | 'setting' | 'browser' | 'request';
   compute_agent_image: string;
   edge_agent_image: string;
-  /** The server has a hosted inference endpoint (INFERENCE_SERVICE_URL); otherwise models run on devices via Fleet. */
-  hosted_inference?: boolean;
 }

@@ -1,6 +1,7 @@
 // Words and numbers for the fleet screens. Pure functions.
 import { baseURL } from '@/components/api/base';
 import type {
+  Device,
   DeviceModel,
   DeviceStatus,
   FleetVersionRef,
@@ -129,6 +130,16 @@ export function ago(iso: string | null | undefined): string {
   const hours = Math.round(minutes / 60);
   if (hours < 36) return `${hours} h ago`;
   return `${Math.round(hours / 24)} days ago`;
+}
+
+/** How a server's inference service answered the agent's last check, in words. */
+export function servingState(d: Pick<Device, 'status' | 'serving'>): { text: string; bad: boolean } {
+  const s = d.serving;
+  if (!s) return { text: 'Not a server', bad: false };
+  if (d.status !== 'online') return { text: 'Not checked lately: the device is not online', bad: true };
+  if (s.healthy === null) return { text: s.error ?? 'Not checked yet', bad: !!s.error };
+  if (!s.healthy) return { text: s.error ? `Not answering: ${s.error}` : 'Not answering', bad: true };
+  return { text: `Answering${s.checked_at ? `, checked ${ago(s.checked_at)}` : ''}`, bad: false };
 }
 
 export const dateTime = (iso: string | null | undefined) =>

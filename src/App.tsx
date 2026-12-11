@@ -55,7 +55,6 @@ const InferenceRuns = lazy(() => import('./pages/inference/InferenceRuns'));
 const InferenceRun = lazy(() => import('./pages/inference/InferenceRun'));
 const SessionDetailPage = lazy(() => import('./pages/training_sessions/TrainingSessionDetails'));
 const TeamProgress = lazy(() => import('./pages/team_progress/TeamProgress'));
-const Inference = lazy(() => import('./pages/inference/Inference'));
 const CreateProject = lazy(() => import('./pages/project/create-project'));
 const Settings = lazy(() => import('./pages/settings/Settings'));
 const OAuthCallback = lazy(() => import('./pages/OAuthCallback').then((m) => ({ default: m.OAuthCallback })));
@@ -127,7 +126,6 @@ const App = () => {
                       <Route path='/register' element={<Navigate to="/link" replace />} />
                       <Route path='/projects' element={<Projects />} />
                       <Route path='/projects/add' element={<CreateProject />} />
-                      <Route path='/inference' element={<Inference />} />
                       <Route path='/fleet' element={<Fleet />} />
                       <Route path='/fleet/devices/:deviceId' element={<DeviceDetail />} />
                       <Route path='/activity' element={<OrgActivityPage />} />

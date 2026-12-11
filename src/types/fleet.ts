@@ -62,6 +62,18 @@ export interface Device {
   health: HealthMetrics;
   models: DeviceModel[];
   camera_count: number;
+  /** When the device is a server: where applications call it, and the agent's last check of the service. */
+  serving: DeviceServing | null;
+}
+
+export interface DeviceServing {
+  url: string;
+  /** The service answered its health check; null: not checked yet. */
+  healthy: boolean | null;
+  /** It asks for an API key; null: unknown. */
+  auth: boolean | null;
+  error: string | null;
+  checked_at: string | null;
 }
 
 export interface Camera {

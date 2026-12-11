@@ -5,14 +5,13 @@ import {
 import { Button } from "@/components/ui/ui/button";
 import { Badge } from "@/components/ui/ui/badge";
 import { ModelDetail } from "@/types/models";
-import { toast } from "sonner";
 import { useDeployVersion, useUndeployVersion } from "@/hooks/useModelDeploy";
 import { useParams } from "react-router-dom";
 import { useProjectPermissions } from "@/hooks/usePermissions";
-import { useSystemInfo } from "@/hooks/useSystemInfo";
 import { DeploymentHistory } from "./DeploymentHistory";
 import { ModelFleetPanel } from "@/components/fleet/ModelFleetPanel";
-import { Layers, Settings, ArrowUpRight, ArrowDownLeft, Copy } from "lucide-react";
+import { ServingEndpoints } from "@/components/fleet/ServingEndpoints";
+import { Layers, Settings, ArrowUpRight, ArrowDownLeft } from "lucide-react";
 
 const deploymentBadge = (status: string) => {
   switch (status) {
@@ -34,8 +33,6 @@ const ModelDeploymentView: React.FC<{ model: ModelDetail }> = ({ model }) => {
   const { projectId } = useParams<{ projectId: string }>();
   const canManage = useProjectPermissions(projectId).can('manage');
   const manageHint = canManage ? undefined : 'Needs the admin role in this project';
-  // Without a hosted inference service, production versions run where Fleet sends them
-  const hosted = useSystemInfo().data?.hosted_inference ?? false;
 
   const productionVersion = model.versions.find(
     (v) => v.deployment_status === "production"
@@ -48,11 +45,6 @@ const ModelDeploymentView: React.FC<{ model: ModelDetail }> = ({ model }) => {
     .filter((v) => v.status === "trained")
     .sort((a, b) => b.version_number - a.version_number)
     .slice(0, 5);
-
-  // The endpoint runs one version: the production one (the model's own id isn't accepted)
-  const inferenceEndpoint = productionVersion
-    ? `${import.meta.env.VITE_API_URL ?? ""}/api/v1/infer/${productionVersion.id}`
-    : null;
 
   return (
     <div className="space-y-6">
@@ -98,52 +90,13 @@ const ModelDeploymentView: React.FC<{ model: ModelDetail }> = ({ model }) => {
             <div className="space-y-2">
               <h3 className="font-medium flex items-center gap-2 text-sm">
                 <Settings className="h-4 w-4 text-muted-foreground" />
-                {hosted ? "API Status" : "Where it runs"}
+                Where it runs
               </h3>
-              {!hosted ? (
-                <p className="text-sm text-muted-foreground">On your devices and servers, sent through Fleet below</p>
-              ) : productionVersion ? (
-                <Badge variant="outline" className="border-0 bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300">
-                  Active
-                </Badge>
-              ) : (
-                <Badge variant="outline" className="border-0 bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
-                  Inactive
-                </Badge>
-              )}
+              <p className="text-sm text-muted-foreground">
+                On your devices and servers, sent through Fleet below. Model runs and comparisons use your compute.
+              </p>
             </div>
           </div>
-
-          {/* Only a server with a hosted inference service answers on this endpoint */}
-          {hosted && (
-          <div className="mt-6 border rounded-md p-4">
-            <h3 className="font-medium mb-2 text-sm">Inference Endpoint</h3>
-            {inferenceEndpoint ? (
-              <div className="bg-muted p-2 rounded flex justify-between items-center">
-                <code className="text-xs truncate">{inferenceEndpoint}</code>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  aria-label="Copy endpoint"
-                  onClick={() => {
-                    navigator.clipboard.writeText(inferenceEndpoint);
-                    toast.success("Endpoint copied");
-                  }}
-                >
-                  <Copy className="h-3.5 w-3.5" />
-                </Button>
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                Deploy a version to production to get its endpoint.
-              </p>
-            )}
-            <p className="mt-2 text-xs text-muted-foreground">
-              POST an image as <code>file</code> (multipart) with an API key of this organization in the{" "}
-              <code>X-API-Key</code> header. Create keys under Settings → API Keys.
-            </p>
-          </div>
-          )}
         </CardContent>
       </Card>
 
@@ -236,6 +189,8 @@ const ModelDeploymentView: React.FC<{ model: ModelDetail }> = ({ model }) => {
       </Card>
 
       <ModelFleetPanel model={model} canManage={canManage} />
+
+      <ServingEndpoints model={model} />
 
       <DeploymentHistory modelId={model.id} />
     </div>
