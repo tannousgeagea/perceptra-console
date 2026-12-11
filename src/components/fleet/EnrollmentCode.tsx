@@ -3,6 +3,9 @@
 import { useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 import { Button } from '@/components/ui/ui/button';
+import { Checkbox } from '@/components/ui/ui/checkbox';
+import { Input } from '@/components/ui/ui/input';
+import { Label } from '@/components/ui/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/ui/tabs';
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard';
 import type { Enrollment } from '@/types/fleet';
@@ -27,9 +30,23 @@ function Snippet({ text, label }: { text: string; label: string }) {
   );
 }
 
+/** A key for the inference service, made in the browser: it only ever exists in the file shown. */
+function newApiKey(): string {
+  const bytes = new Uint8Array(24);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+const isHttpUrl = (s: string) => /^https?:\/\/\S+$/i.test(s);
+
 export function EnrollmentCode({ enrollment, deviceName }: { enrollment: Enrollment; deviceName: string }) {
   const { copy, copied } = useCopyToClipboard();
   const [gpu, setGpu] = useState(false);
+  // A server: other applications call its inference service at this address
+  const [serveUrl, setServeUrl] = useState('');
+  const [withKey, setWithKey] = useState(true);
+  const [apiKey] = useState(newApiKey);
+  const serve = isHttpUrl(serveUrl.trim()) ? serveUrl.trim().replace(/\/+$/, '') : '';
   const url = enrollment.platform_url || platformUrl();
   const pip = [
     'pip install ./edge-agent',
@@ -58,6 +75,8 @@ export function EnrollmentCode({ enrollment, deviceName }: { enrollment: Enrollm
     '      MALUMETRIX_NOTIFY_URL: http://inference:8080/v1/reload',
     '      MALUMETRIX_HEALTH_TIMEOUT: "120"',
     '      MALUMETRIX_LOCAL_API: 0.0.0.0:7070',
+    // Reported to the platform, which lists the device as a server of its models
+    ...(serve ? [`      MALUMETRIX_SERVE_URL: ${serve}`] : []),
     '  inference:',
     `    image: ${inferenceImage ?? 'malumetrix-edge-inference'}`,
     '    restart: unless-stopped',
@@ -71,6 +90,7 @@ export function EnrollmentCode({ enrollment, deviceName }: { enrollment: Enrollm
     '    volumes: [malumetrix-data:/var/lib/malumetrix:ro]',
     '    environment:',
     '      MALUMETRIX_AGENT_URL: http://edge-agent:7070',
+    ...(serve && withKey ? [`      INFER_API_KEY: ${apiKey}`] : []),
     '    ports: ["8080:8080"]',
     'volumes:',
     '  malumetrix-data:',
@@ -117,11 +137,39 @@ export function EnrollmentCode({ enrollment, deviceName }: { enrollment: Enrollm
                 NVIDIA GPU
               </Button>
             </div>
+            <div className="space-y-2 rounded-md border p-3">
+              <Label htmlFor="serve-url">Address applications will call (optional)</Label>
+              <Input
+                id="serve-url"
+                value={serveUrl}
+                onChange={(e) => setServeUrl(e.target.value)}
+                placeholder="http://10.0.4.12:8080"
+                inputMode="url"
+                autoComplete="off"
+              />
+              {serveUrl.trim() && !serve && (
+                <p className="text-xs text-destructive">Start with http:// or https://, e.g. http://10.0.4.12:8080.</p>
+              )}
+              <p className="text-xs text-muted-foreground">
+                For a server that other applications call. The device reports it, and each model's Deployment tab lists
+                it with its version and health. Leave empty for a device that only runs its own cameras.
+              </p>
+              {serve && (
+                <div className="flex items-start gap-2 pt-1">
+                  <Checkbox id="serve-key" checked={withKey} onCheckedChange={(v) => setWithKey(v === true)} className="mt-0.5" />
+                  <Label htmlFor="serve-key" className="text-sm font-normal leading-snug">
+                    Ask applications for an API key. A new key is in the file below (<code>INFER_API_KEY</code>) and
+                    nowhere else: keep a copy for the applications, which send <code>Authorization: Bearer &lt;key&gt;</code>.
+                  </Label>
+                </div>
+              )}
+            </div>
             <Snippet text={compose} label="Compose file" />
             <p className="text-xs text-muted-foreground">
               Save it as <code>docker-compose.yml</code> on the device and run <code>docker compose up -d</code>.
-              Deployed object detection models are then served at <code>http://&lt;device&gt;:8080/v1/infer</code>; send an
-              image, get the detections. A version that fails to load is rolled back automatically.
+              Deployed object detection models are then served at{' '}
+              <code>{serve || 'http://<device>:8080'}/v1/infer/&lt;model_id&gt;</code>; send an image, get the detections.
+              A version that fails to load is rolled back automatically.
               {gpu && ' The GPU image needs the NVIDIA Container Toolkit on the device.'}
             </p>
           </TabsContent>
@@ -145,7 +193,8 @@ export function EnrollmentCode({ enrollment, deviceName }: { enrollment: Enrollm
           </TabsContent>
         </Tabs>
         <p className="text-xs text-muted-foreground">
-          The device only makes outgoing calls to {url}; it needs no open port. The agent's README covers reload hooks, health checks and the local API.
+          The agent only makes outgoing calls to {url}; it needs no open port (a server opens its inference port, 8080,
+          to the applications that call it). The agent's README covers reload hooks, health checks and the local API.
         </p>
       </div>
     </div>

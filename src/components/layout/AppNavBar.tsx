@@ -9,7 +9,6 @@ import {
   Database,
   Upload,
   ScanEye,
-  Scan,
   Search,
   Users,
   Bell,
@@ -77,7 +76,6 @@ const Navbar: FC = () => {
     { item: "Similarity", ref: "/similarity", icon: <ScanEye size={20} /> },
     // Shown to everyone; the Upload page tells viewers they can't upload.
     { item: "Upload", ref: "/upload", icon: <Upload size={20} /> },
-    { item: "Inference", ref: "/inference", icon: <Scan size={20} /> },
     // Edge devices of the whole organization. Models live inside each project;
     // deploying a version to devices starts from a model's Deployment tab.
     { item: "Fleet", ref: "/fleet", icon: <Router size={20} /> },

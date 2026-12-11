@@ -28,6 +28,7 @@ import {
   TARGET_LABEL,
   ago,
   dateTime,
+  servingState,
   versionLabel,
 } from '@/components/fleet/format';
 import { useCurrentOrganization } from '@/hooks/useAuthHelpers';
@@ -171,6 +172,12 @@ function DetailsSection({ device }: { device: Device }) {
   const rows: [string, string][] = [
     ['Device ID', device.device_id],
     ['Agent', device.agent_version ? `${device.agent_version} (protocol ${device.protocol ?? '?'})` : '—'],
+    // A server: other applications call its inference service (MALUMETRIX_SERVE_URL on the device)
+    ['Serves applications at', device.serving?.url ?? 'Not a server'],
+    ...(device.serving ? [
+      ['Inference service', servingState(device).text] as [string, string],
+      ['API key', device.serving.auth === true ? 'Required' : device.serving.auth === false ? 'Not required' : 'Unknown'] as [string, string],
+    ] : []),
     ['Accepts', device.accepts.length ? device.accepts.join(', ') : '—'],
     ['Heartbeat', `every ${device.poll_seconds} s`],
     ['Last address', device.last_ip ?? '—'],
